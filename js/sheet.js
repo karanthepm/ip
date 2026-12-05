@@ -59,7 +59,7 @@ export async function loadConfig(url, fetchFn = fetch) {
     const response = await fetchFn(url, { cache: 'no-store' });
     if (!response.ok) return null;
     const text = await response.text();
-    if (text.trim() === '') return null;
+    if (text.trim() === '' || text.trimStart().startsWith('<')) return null; // HTML = sign-in/error page, not CSV
     return toConfig(parseCsv(text));
   } catch {
     return null;

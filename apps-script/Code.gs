@@ -28,6 +28,7 @@ function doPost(e) {
     } catch (err) {
       return reply_({ ok: false, error: 'Bad request.' });
     }
+    if (!data || typeof data !== 'object') return reply_({ ok: false, error: 'Bad request.' });
 
     if (String(data.passcode || '') !== expected) {
       var wrong = Number(props.getProperty('WRONG_COUNT') || 0) + 1;
@@ -42,15 +43,21 @@ function doPost(e) {
 
     var values = data.values || {};
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-    var keys = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues();
+    var lastRow = sheet.getLastRow();
+    var keys = sheet.getRange(1, 1, lastRow, 1).getValues();
+    var column = sheet.getRange(1, 3, lastRow, 1);
+    var current = column.getValues();
     var written = 0;
     for (var row = 0; row < keys.length; row++) {
       var key = String(keys[row][0]).trim();
       if (key && key !== 'Key' && Object.prototype.hasOwnProperty.call(values, key)) {
-        sheet.getRange(row + 1, 3).setValue(String(values[key]));
+        current[row][0] = String(values[key]);
         written++;
       }
     }
+    // Plain text, so phone numbers like "+91 97160 30423" and dates stay exactly as typed.
+    column.setNumberFormat('@');
+    column.setValues(current); // one write: all changes land together or not at all
     SpreadsheetApp.flush();
     return reply_({ ok: true, written: written });
   } finally {

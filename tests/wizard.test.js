@@ -77,3 +77,37 @@ test('saveBatch reports an unreadable reply', async () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /unexpected reply/i);
 });
+
+import { changedValues, applyRecentSave } from '../js/wizard.js';
+
+test('changedValues keeps only fields that differ from what was loaded, trimmed', () => {
+  const loaded = valuesWith();
+  const edited = { ...loaded, message_time: ' 9 AM onwards ', dates: loaded.dates };
+  assert.deepEqual(changedValues(loaded, edited), { message_time: '9 AM onwards' });
+});
+
+test('changedValues returns nothing when nothing changed', () => {
+  assert.deepEqual(changedValues(valuesWith(), valuesWith()), {});
+});
+
+test('applyRecentSave overlays a save from the last 10 minutes', () => {
+  const config = toConfig(parseCsv(sampleText));
+  const now = 1_000_000;
+  const merged = applyRecentSave(config, { at: now - 60_000, values: { message_time: 'NEW' } }, now);
+  assert.equal(merged.message_time, 'NEW');
+  assert.equal(merged.area, 'North Delhi');
+});
+
+test('applyRecentSave ignores a save older than 10 minutes or missing', () => {
+  const config = toConfig(parseCsv(sampleText));
+  const now = 1_000_000;
+  assert.equal(applyRecentSave(config, { at: now - 11 * 60_000, values: { message_time: 'OLD' } }, now).message_time, '10 AM onwards');
+  assert.equal(applyRecentSave(config, null, now).message_time, '10 AM onwards');
+});
+
+test('applyRecentSave recomputes season and missing after overlay', () => {
+  const config = toConfig(parseCsv(sampleText));
+  const merged = applyRecentSave(config, { at: 10, values: { season_look: 'Summer', dates: '' } }, 20);
+  assert.equal(merged.season, 'Summer');
+  assert.ok(merged.missing.includes('dates'));
+});

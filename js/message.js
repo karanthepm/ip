@@ -1,5 +1,6 @@
 import { FIXED, SHEET_CSV_URL } from './settings.js';
 import { loadConfig } from './sheet.js';
+import { applyRecentSave, readRecentSave } from './wizard.js';
 
 const MESSAGE_FIELDS = ['season_title', 'area', 'teachers', 'dates', 'message_time', 'venue', 'phone_1'];
 
@@ -50,7 +51,7 @@ const LABELS = {
 export async function startShare(root) {
   const params = new URLSearchParams(location.search);
   const url = params.get('data') === 'sample' ? 'sample-data.csv' : SHEET_CSV_URL;
-  const config = url ? await loadConfig(url) : null;
+  const config = url ? applyRecentSave(await loadConfig(url), readRecentSave(), Date.now()) : null;
   root.replaceChildren();
 
   if (!config) {

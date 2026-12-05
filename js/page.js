@@ -44,7 +44,8 @@ export function toTel(phone) {
 }
 
 export function buildPageModel(config) {
-  if (!config) return { fallback: true, message: FALLBACK_MESSAGE };
+  // No usable data (Sheet unreachable, unpublished, or emptied) → fallback with the hard-coded numbers.
+  if (!config || !config.phone_1 || !config.season_title) return { fallback: true, message: FALLBACK_MESSAGE };
 
   const phones = [config.phone_1, config.phone_2]
     .filter((p) => p !== '')

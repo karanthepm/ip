@@ -62,6 +62,43 @@ export function toPayload(passcode, values) {
   return JSON.stringify({ passcode, values: clean });
 }
 
+// Only the fields Karan actually changed are sent, so a stale pre-fill can't overwrite newer values.
+export function changedValues(loaded, current) {
+  const changed = {};
+  for (const { key } of FIELDS) {
+    const now = String(current[key] ?? '').trim();
+    if (now !== String(loaded[key] ?? '').trim()) changed[key] = now;
+  }
+  return changed;
+}
+
+// Google caches the published CSV for ~5 minutes. A save from the last 10 minutes is overlaid
+// on what the Sheet returns, so the wizard and WhatsApp page show the new values immediately.
+const RECENT_MS = 10 * 60 * 1000;
+export function applyRecentSave(config, saved, now) {
+  if (!config || !saved || !saved.values || now - saved.at > RECENT_MS) return config;
+  const rows = FIELDS.map(({ key }) => [key, '', key in saved.values ? saved.values[key] : config[key]]);
+  return toConfig(rows);
+}
+
+const RECENT_KEY = 'ip-recent-save';
+export function readRecentSave() {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+function writeRecentSave(values) {
+  try {
+    const previous = readRecentSave();
+    const merged = previous && Date.now() - previous.at <= RECENT_MS ? { ...previous.values, ...values } : values;
+    localStorage.setItem(RECENT_KEY, JSON.stringify({ at: Date.now(), values: merged }));
+  } catch {
+    /* storage unavailable: share page falls back to the Sheet */
+  }
+}
+
 const NETWORK_ERROR = 'Could not reach Google. Check your internet and try again.';
 
 export async function saveBatch(url, payload, fetchFn = fetch) {
@@ -142,15 +179,21 @@ export async function startWizard(root) {
   if (params.get('data') === 'sample') {
     config = toConfig(parseCsv(await (await fetch('sample-data.csv')).text()));
   } else {
-    config = await loadConfig(SHEET_CSV_URL);
+    config = applyRecentSave(await loadConfig(SHEET_CSV_URL), readRecentSave(), Date.now());
   }
-  const values = Object.fromEntries(FIELDS.map(({ key }) => [key, config ? config[key] : '']));
+  const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, config ? config[key] : '']));
+  const values = { ...loaded };
   let step = 0;
 
   function render() {
     root.replaceChildren();
     if (!config) {
-      root.append(el('p', 'status error', 'Could not load the current batch, so fields start empty.'));
+      root.append(el('p', 'status error', 'Could not load the current batch. Check your internet and reload this page — saving is off until it loads, so nothing gets wiped.'));
+      const reload = el('button', 'btn primary', 'Reload');
+      reload.type = 'button';
+      reload.addEventListener('click', () => location.reload());
+      root.append(reload);
+      return;
     }
     if (step < WIZARD_STEPS.length) renderStep();
     else renderReview();
@@ -228,18 +271,28 @@ export async function startWizard(root) {
         status.textContent = 'Enter your passcode.';
         return;
       }
+      const changes = changedValues(loaded, values);
+      if (Object.keys(changes).length === 0) {
+        status.className = 'status';
+        status.textContent = 'Nothing changed — nothing to save.';
+        return;
+      }
       saveButton.disabled = true;
       status.className = 'status';
       status.textContent = 'Saving…';
-      const result = await saveBatch(SAVE_URL, toPayload(input.value, values));
+      const result = await saveBatch(SAVE_URL, toPayload(input.value, changes));
       saveButton.disabled = false;
       if (result.ok) {
         remember(input.value, keep.checked);
+        writeRecentSave(changes);
+        Object.assign(loaded, changes);
         status.className = 'status ok';
-        status.textContent = 'Saved ✓ — the page updates within about 5 minutes.';
-        const share = el('a', 'btn outline', 'Open the WhatsApp message');
-        share.href = 'share.html';
-        status.after(share);
+        status.textContent = 'Saved ✓ — the parents’ page updates within about 5 minutes.';
+        if (!root.querySelector('.share-link')) {
+          const share = el('a', 'btn outline share-link', 'Open the WhatsApp message');
+          share.href = 'share.html';
+          status.after(share);
+        }
       } else {
         status.className = 'status error';
         status.textContent = result.error;

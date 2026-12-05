@@ -102,3 +102,8 @@ test('FIELDS has 20 keys with only season_look and phone_2 optional', () => {
     ['season_look', 'phone_2'],
   );
 });
+
+test('loadConfig returns null when Google answers with an HTML page', async () => {
+  const result = await loadConfig('https://x', async () => ({ ok: true, status: 200, text: async () => '<!DOCTYPE html><html>sign in</html>' }));
+  assert.equal(result, null);
+});

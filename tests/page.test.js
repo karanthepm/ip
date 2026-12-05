@@ -93,3 +93,8 @@ test('null config gives fallback model', () => {
     message: 'Program details are being updated. Please call the teacher.',
   });
 });
+
+test('config without phone 1 or season title falls back so parents still get the numbers', () => {
+  assert.equal(buildPageModel(configWith({ phone_1: '' })).fallback, true);
+  assert.equal(buildPageModel(configWith({ season_title: '' })).fallback, true);
+});
