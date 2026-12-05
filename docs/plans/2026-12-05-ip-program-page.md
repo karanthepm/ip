@@ -57,7 +57,7 @@ sample-data.csv       fixture = today's winter batch (also used for ?data=sample
 sheet-template.csv    empty template Karan imports into Google Sheets
 docs/sheet-setup.md   Karan's phone-friendly setup steps
 tests/*.test.js       node --test
-package.json          {"type":"module","scripts":{"test":"node --test tests/"}}
+package.json          {"type":"module","scripts":{"test":"node --test tests/*.test.js"}}
 ```
 
 ## The Sheet layout (decided here; used by Tasks 1, 4)
@@ -87,7 +87,7 @@ Three columns: `Key | What to fill | Value`. Code reads column A (key) and C (va
 | phone_1 | yes | 97160 30423 |
 | phone_2 | no | 9818734540 |
 
-Sample links = the 8 URLs published to Linktree on 2026-12-05 (Juniors new `event_id=1078969…pkg_id=23903`, Kids new `1078973…23904`, Teens new `1080904…24209`, repeaters = same + their `dis_id`). Take them from `~/.claude/projects/-Users-karanrohera/memory/project_aol_linktree.md` context or ask Karan; do not invent.
+Sample links = the 8 URLs published to Linktree on 2026-12-05 (Juniors new `event_id=1078969…pkg_id=23903`, Kids new `1078973…23904`, Teens new `1080904…24209`, repeaters = same + their `dis_id`). Take them from the published Sheet or ask Karan; do not invent.
 
 ---
 
