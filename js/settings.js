@@ -1,5 +1,6 @@
 // Published Google Sheet (File → Share → Publish to web → Sheet1 → CSV).
-export const SHEET_CSV_URL = '';
+export const SHEET_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vToKE2D9pshfrtOLmMDnslQxjVXjE0wMcaO4RUKIGCVu0iqu8QlZCcbzeY9gbR6Ok-lg4gwNYUR5oaN/pub?gid=0&single=true&output=csv';
 
 // Apps Script web-app URL used by the update wizard to save changes.
 export const SAVE_URL = '';
