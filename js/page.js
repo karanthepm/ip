@@ -1,5 +1,6 @@
 import { SHEET_CSV_URL } from './settings.js';
 import { loadConfig } from './sheet.js';
+import { renderDecor } from './decor.js';
 
 const FALLBACK_MESSAGE = 'Program details are being updated. Please call the teacher.';
 
@@ -85,6 +86,8 @@ export function renderPage(model, root) {
     return;
   }
   document.body.dataset.season = model.season.toLowerCase();
+  const layer = document.getElementById('decor');
+  if (layer) renderDecor(model.season, layer);
 
   root.append(el('h1', 'heading', model.heading));
   root.append(el('p', 'meta', model.venue));

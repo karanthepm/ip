@@ -99,6 +99,48 @@ body {
 .teachers { margin: 0 0 4px; }
 .phones { margin: 0; }
 
+/* Seasonal decorations scattered down both sides, behind the content. */
+body { position: relative; overflow-x: hidden; }
+.page { position: relative; z-index: 1; }
+.decor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.decor-item {
+  position: absolute;
+  top: var(--top);
+  width: calc(var(--size) * 0.62);
+  height: calc(var(--size) * 0.62);
+  transform: rotate(var(--rot));
+  opacity: 0.9;
+}
+/* Phones: peek in from the edges, partly hidden behind the cards. */
+.decor-item.left { left: calc(var(--size) * -0.22); }
+.decor-item.right { right: calc(var(--size) * -0.22); }
+
+/* Wider screens: full size in the empty space beside the content. */
+@media (min-width: 760px) {
+  .decor-item { width: var(--size); height: var(--size); opacity: 1; }
+  .decor-item.left { left: calc(50% - 240px - var(--size) - 48px); }
+  .decor-item.right { right: calc(50% - 240px - var(--size) - 48px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .decor-item.drift { animation: drift 7s ease-in-out infinite alternate; }
+  .decor-item.glide { animation: glide 9s ease-in-out infinite alternate; }
+}
+@keyframes drift {
+  from { transform: rotate(var(--rot)) translateY(0); }
+  to { transform: rotate(calc(var(--rot) + 12deg)) translateY(14px); }
+}
+@keyframes glide {
+  from { transform: rotate(var(--rot)) translateX(0); }
+  to { transform: rotate(var(--rot)) translateX(-18px) translateY(-6px); }
+}
+
 /* Message and wizard pages share the base look. */
 .panel {
   background: #FFFFFF;
