@@ -11,7 +11,7 @@ Do this on a laptop, signed in to the Google account that owns "My IP Automater"
 4. Top right → **Deploy → New deployment** → gear icon → **Web app**:
    - Description: `wizard save`
    - Execute as: **Me**
-   - Who has access: **Anyone**
+   - Who has access: **Anyone** (not "Anyone with a Google Account" — that blocks the wizard)
    - **Deploy**.
 5. Google asks for permission → **Authorize access** → pick your account → it may say "Google hasn't verified this app" → **Advanced → Go to IP Program Automater (unsafe)** → **Allow**. (It's your own script; the warning is normal for personal scripts.)
 6. Copy the **Web app URL** (ends in `/exec`) and send it to Claude — the URL is not secret; the passcode is.

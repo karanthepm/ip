@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */
 /**
  * IP Program Automater — save endpoint for the update wizard.
  * Bound to the "My IP Automater" Sheet. Deploy as a Web app:
