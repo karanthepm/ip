@@ -1,6 +1,6 @@
 # Google Sheet setup
 
-The live Sheet ("My IP Automater", Karan's personal Google account) was set up on 2026-12-05. Use these steps only if it ever has to be recreated.
+The live Sheet ("IP Program Automater", on Karan's personal builder Google account) was set up on 2026-12-06 (moved from an earlier Sheet). Use these steps only if it ever has to be recreated.
 
 1. Create a new Google Sheet on your **personal** Google account.
 2. **File → Import → Upload** `sheet-template.csv` → "Replace current sheet".

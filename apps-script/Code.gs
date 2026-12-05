@@ -1,7 +1,7 @@
 /** @OnlyCurrentDoc */
 /**
  * IP Program Automater — save endpoint for the update wizard.
- * Bound to the "My IP Automater" Sheet. Deploy as a Web app:
+ * Bound to the "IP Program Automater" Sheet. Deploy as a Web app:
  *   Execute as: Me · Who has access: Anyone.
  * The passcode lives in Project Settings → Script properties → PASSCODE.
  */

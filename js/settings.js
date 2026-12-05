@@ -1,10 +1,10 @@
 // Published Google Sheet (File → Share → Publish to web → Sheet1 → CSV).
 export const SHEET_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vToKE2D9pshfrtOLmMDnslQxjVXjE0wMcaO4RUKIGCVu0iqu8QlZCcbzeY9gbR6Ok-lg4gwNYUR5oaN/pub?gid=0&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vRUHPBTBw4UCXldx4UzmGErADMedUjASSt1GjwsZkVmPo2v27cVYbdQ8TIWJ5rRRclOpIILnHfaU5N8/pub?gid=0&single=true&output=csv';
 
 // Apps Script web-app URL used by the update wizard to save changes.
 export const SAVE_URL =
-  'https://script.google.com/macros/s/AKfycbzYfsulLOB446xtH3ga9PiGWaVWxMN848K7onUfoC93li6I3yO8HiLjBp0M8Gsqco-9/exec';
+  'https://script.google.com/macros/s/AKfycbz8cmJhdrFcrffhQ5iJXnjgzvx0vYq0dGbmMndKkW42CV8cs80x3sk6Q8_lIYwn-dnNLw/exec';
 
 export const FIXED = {
   registrationLinkText: 'karanthepm.github.io/ip',
