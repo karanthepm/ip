@@ -3,7 +3,8 @@ export const SHEET_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vToKE2D9pshfrtOLmMDnslQxjVXjE0wMcaO4RUKIGCVu0iqu8QlZCcbzeY9gbR6Ok-lg4gwNYUR5oaN/pub?gid=0&single=true&output=csv';
 
 // Apps Script web-app URL used by the update wizard to save changes.
-export const SAVE_URL = '';
+export const SAVE_URL =
+  'https://script.google.com/macros/s/AKfycbzYfsulLOB446xtH3ga9PiGWaVWxMN848K7onUfoC93li6I3yO8HiLjBp0M8Gsqco-9/exec';
 
 export const FIXED = {
   registrationLinkText: 'karanthepm.github.io/ip',
