@@ -2,7 +2,13 @@ import { SEASONS } from './settings.js';
 
 // Decorations scattered down both sides. top = % of page height, size = px (desktop), rot = degrees.
 // anim: 'drift' (gentle sway) or 'glide' (slow float) — disabled when the phone asks for reduced motion.
-const layout = (items) => items.map(([symbol, side, top, size, rot = 0, anim = '']) => ({ symbol, side, top, size, rot, anim }));
+// lane 'inner' = next to the content (shown everywhere; peeks from the edges on phones).
+// lane 'outer' = a second column further out, laptop/tablet only (wideOnly).
+const layout = (items, lane = 'inner') =>
+  items.map(([symbol, side, top, size, rot = 0, anim = '']) => ({
+    symbol, side, top, size, rot, anim, lane, wideOnly: lane === 'outer',
+  }));
+const outer = (items) => layout(items, 'outer');
 
 export const DECOR = {
   Winter: layout([
@@ -18,7 +24,18 @@ export const DECOR = {
     ['hat', 'left', 84, 64, -10],
     ['snowflake', 'left', 94, 34, 30, 'drift'],
     ['snowflake', 'right', 92, 40, 15, 'drift'],
-  ]),
+  ]).concat(outer([
+    ['snowflake', 'left', 9, 52, 15, 'drift'],
+    ['mitten', 'right', 12, 70, 10],
+    ['hat', 'left', 30, 78, 8],
+    ['snowflake', 'right', 31, 48, 0, 'drift'],
+    ['snowman', 'left', 50, 104, 3],
+    ['snowflake', 'right', 47, 56, 25, 'drift'],
+    ['snowflake', 'left', 71, 46, 5, 'drift'],
+    ['hat', 'right', 66, 74, -8],
+    ['mitten', 'left', 88, 62, -12],
+    ['snowman', 'right', 84, 92, -3],
+  ])),
   Christmas: layout([
     ['star', 'left', 1, 40, 0, 'drift'],
     ['sleigh', 'right', 3, 150, -6, 'glide'],
@@ -33,7 +50,20 @@ export const DECOR = {
     ['star', 'left', 80, 36, 0, 'drift'],
     ['gift', 'right', 86, 70, -6],
     ['snowflake', 'left', 94, 40, 20, 'drift'],
-  ]),
+  ]).concat(outer([
+    ['snowflake', 'left', 6, 50, 10, 'drift'],
+    ['star', 'right', 14, 46, 0, 'drift'],
+    ['tree', 'left', 22, 104, 0],
+    ['bell', 'right', 30, 60, -12, 'drift'],
+    ['gift', 'left', 42, 74, 6],
+    ['holly', 'right', 44, 66, -10],
+    ['star', 'left', 56, 42, 0, 'drift'],
+    ['tree', 'right', 60, 100, 0],
+    ['snowflake', 'left', 72, 54, 15, 'drift'],
+    ['gift', 'right', 76, 64, 8],
+    ['holly', 'left', 88, 62, 12],
+    ['bell', 'right', 94, 54, 10, 'drift'],
+  ])),
   Spring: layout([
     ['butterfly', 'left', 2, 56, -10, 'drift'],
     ['flower', 'right', 5, 72, 8],
@@ -47,7 +77,18 @@ export const DECOR = {
     ['flower', 'right', 80, 66, -8],
     ['butterfly', 'left', 92, 46, 10, 'drift'],
     ['leaf', 'right', 94, 52, -18],
-  ]),
+  ]).concat(outer([
+    ['flower', 'left', 8, 86, -4],
+    ['butterfly', 'right', 13, 54, -12, 'drift'],
+    ['bird', 'left', 26, 66, 0, 'glide'],
+    ['leaf', 'right', 32, 58, 20],
+    ['butterfly', 'left', 46, 58, 8, 'drift'],
+    ['flower', 'right', 50, 80, 6],
+    ['leaf', 'left', 64, 56, -30],
+    ['bird', 'right', 68, 64, 0, 'glide'],
+    ['flower', 'left', 84, 74, 8],
+    ['butterfly', 'right', 88, 50, 12, 'drift'],
+  ])),
   Summer: layout([
     ['sun', 'left', 1, 92, 0, 'drift'],
     ['kite', 'right', 4, 84, 10, 'glide'],
@@ -61,7 +102,18 @@ export const DECOR = {
     ['sunhat', 'right', 82, 74, 8],
     ['icecream', 'left', 92, 56, 6],
     ['ball', 'right', 95, 48, 0],
-  ]),
+  ]).concat(outer([
+    ['kite', 'left', 10, 76, -8, 'glide'],
+    ['sun', 'right', 14, 80, 0, 'drift'],
+    ['ball', 'left', 28, 62, 0],
+    ['icecream', 'right', 34, 68, -8],
+    ['sunhat', 'left', 46, 76, 6],
+    ['kite', 'right', 52, 72, 14, 'glide'],
+    ['icecream', 'left', 66, 64, 10],
+    ['ball', 'right', 72, 56, 0],
+    ['sun', 'left', 84, 70, 0, 'drift'],
+    ['sunhat', 'right', 90, 70, -6],
+  ])),
 };
 
 function seasonKey(season) {
@@ -80,7 +132,7 @@ export function renderDecor(season, layer) {
   layer.replaceChildren();
   for (const item of decorFor(season)) {
     const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', `decor-item ${item.side}${item.anim ? ` ${item.anim}` : ''}`);
+    svg.setAttribute('class', `decor-item ${item.side} ${item.lane}${item.anim ? ` ${item.anim}` : ''}`);
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     svg.setAttribute('viewBox', '0 0 100 100');

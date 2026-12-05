@@ -30,6 +30,23 @@ test('season names are case-insensitive and unknown falls back to Winter', () =>
   assert.deepEqual(decorFor('Autumn'), decorFor('Winter'));
 });
 
+test('every season adds an outer column of laptop-only items on both sides', () => {
+  for (const season of SEASONS) {
+    const outer = decorFor(season).filter((i) => i.lane === 'outer');
+    assert.ok(outer.length >= 8, `${season} has at least 8 outer items`);
+    assert.ok(outer.every((i) => i.wideOnly), `${season} outer items are laptop-only`);
+    assert.ok(outer.some((i) => i.side === 'left') && outer.some((i) => i.side === 'right'));
+  }
+});
+
+test('phone view keeps the original inner items only', () => {
+  for (const season of SEASONS) {
+    const phone = decorFor(season).filter((i) => !i.wideOnly);
+    assert.ok(phone.every((i) => i.lane === 'inner'), `${season} phone items are inner`);
+    assert.ok(phone.length <= 13, `${season} phone stays uncluttered`);
+  }
+});
+
 test('christmas includes santa sleigh, gifts and a tree', () => {
   const symbols = DECOR.Christmas.map((i) => i.symbol);
   for (const s of ['sleigh', 'gift', 'tree']) assert.ok(symbols.includes(s), `missing ${s}`);

@@ -121,11 +121,20 @@ body { position: relative; overflow-x: hidden; }
 .decor-item.left { left: calc(var(--size) * -0.22); }
 .decor-item.right { right: calc(var(--size) * -0.22); }
 
+.decor-item.outer { display: none; }
+
 /* Wider screens: full size in the empty space beside the content. */
 @media (min-width: 760px) {
   .decor-item { width: var(--size); height: var(--size); opacity: 1; }
   .decor-item.left { left: calc(50% - 240px - var(--size) - 48px); }
   .decor-item.right { right: calc(50% - 240px - var(--size) - 48px); }
+}
+
+/* Laptops: a second, outer column fills the remaining side space. */
+@media (min-width: 1100px) {
+  .decor-item.outer { display: block; }
+  .decor-item.outer.left { left: calc(50% - 240px - var(--size) - 220px); }
+  .decor-item.outer.right { right: calc(50% - 240px - var(--size) - 220px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
