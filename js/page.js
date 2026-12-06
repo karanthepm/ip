@@ -114,7 +114,7 @@ export function renderPage(model, root) {
   if (model.fallback || (model.kind && model.kind !== 'batch')) {
     root.append(el('p', 'fallback', model.message));
     // An ended batch shows its own teachers' numbers; every other empty state uses the fixed numbers.
-    if (model.phones?.length) root.append(phonesFooter(model.phones));
+    if (model.phones?.length) root.append(phonesFooter(model.phones, '', 'Call '));
     else document.getElementById('fallback-contact')?.removeAttribute('hidden');
     return;
   }
@@ -145,11 +145,12 @@ export function renderPage(model, root) {
   root.append(phonesFooter(model.phones, model.teachers));
 }
 
-function phonesFooter(phones, teachers) {
+function phonesFooter(phones, teachers, lead = '') {
   const contact = el('footer', 'contact');
   contact.id = 'contact';
   if (teachers) contact.append(el('p', 'teachers', teachers));
   const numbers = el('p', 'phones');
+  if (lead) numbers.append(lead);
   phones.forEach((phone, index) => {
     if (index > 0) numbers.append(' | ');
     const link = el('a', '', phone.display);
