@@ -1,8 +1,12 @@
 import { SHEET_CSV_URL } from './settings.js';
-import { loadConfig } from './sheet.js';
+import { toConfig } from './sheet.js';
+import { loadBatches, resolveBatch, featuredBatch, normaliseName, todayInIndia } from './batches.js';
 import { renderDecor } from './decor.js';
 
 const FALLBACK_MESSAGE = 'Program details are being updated. Please call the teacher.';
+const ENDED_MESSAGE = 'This program has ended.';
+const UNKNOWN_MESSAGE = "We couldn't find this program. Please check the link or call the teacher.";
+const NONE_MESSAGE = 'New programs coming soon.';
 
 const CARDS = [
   {
@@ -43,13 +47,17 @@ export function toTel(phone) {
   return `tel:${trimmed.startsWith('+') ? '+' : ''}${digits}`;
 }
 
+function phonesOf(config) {
+  return [config.phone_1, config.phone_2]
+    .filter((p) => p)
+    .map((p) => ({ display: p, tel: toTel(p) }));
+}
+
 export function buildPageModel(config) {
   // No usable data (Sheet unreachable, unpublished, or emptied) → fallback with the hard-coded numbers.
   if (!config || !config.phone_1 || !config.season_title) return { fallback: true, message: FALLBACK_MESSAGE };
 
-  const phones = [config.phone_1, config.phone_2]
-    .filter((p) => p !== '')
-    .map((p) => ({ display: p, tel: toTel(p) }));
+  const phones = phonesOf(config);
   const contactHref = phones[0]?.tel ?? '#contact';
 
   return {
@@ -72,6 +80,28 @@ export function buildPageModel(config) {
   };
 }
 
+// Decides what one page shows. A page only ever carries the one batch its link names
+// (or the batch Karan marked for the main link) — never a list or another batch's details.
+export function resolvePageModel(batches, params, today) {
+  if (!batches) return { kind: 'fallback', ...buildPageModel(null) };
+
+  const asked = normaliseName(params.get('batch') ?? '');
+  let batch;
+  if (asked === '') {
+    batch = featuredBatch(batches, today);
+    if (!batch) return { kind: 'none', message: NONE_MESSAGE, phones: [] };
+  } else {
+    const found = resolveBatch(batches, asked, today);
+    if (found.status === 'unknown') return { kind: 'unknown', message: UNKNOWN_MESSAGE, phones: [] };
+    if (found.status === 'ended') return { kind: 'ended', message: ENDED_MESSAGE, phones: phonesOf(found.batch) };
+    batch = found.batch;
+  }
+
+  const model = buildPageModel(batch);
+  if (model.fallback) return { kind: 'fallback', ...model };
+  return { kind: 'batch', batchName: batch.batch, ...model };
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -81,9 +111,11 @@ function el(tag, className, text) {
 
 export function renderPage(model, root) {
   root.replaceChildren();
-  if (model.fallback) {
+  if (model.fallback || (model.kind && model.kind !== 'batch')) {
     root.append(el('p', 'fallback', model.message));
-    document.getElementById('fallback-contact')?.removeAttribute('hidden');
+    // An ended batch shows its own teachers' numbers; every other empty state uses the fixed numbers.
+    if (model.phones?.length) root.append(phonesFooter(model.phones));
+    else document.getElementById('fallback-contact')?.removeAttribute('hidden');
     return;
   }
   document.body.dataset.season = model.season.toLowerCase();
@@ -110,28 +142,36 @@ export function renderPage(model, root) {
     root.append(section);
   }
 
+  root.append(phonesFooter(model.phones, model.teachers));
+}
+
+function phonesFooter(phones, teachers) {
   const contact = el('footer', 'contact');
   contact.id = 'contact';
-  if (model.teachers) contact.append(el('p', 'teachers', model.teachers));
+  if (teachers) contact.append(el('p', 'teachers', teachers));
   const numbers = el('p', 'phones');
-  model.phones.forEach((phone, index) => {
+  phones.forEach((phone, index) => {
     if (index > 0) numbers.append(' | ');
     const link = el('a', '', phone.display);
     link.href = phone.tel;
     numbers.append(link);
   });
   contact.append(numbers);
-  root.append(contact);
+  return contact;
 }
 
-// Browser entry: ?data=sample reads sample-data.csv; ?season=<name> previews a look.
+const SAMPLES = { sample: 'sample-data.csv', sample11: 'sample-data-v1.1.csv' };
+
+// Browser entry. ?batch=<name> picks the batch. Previews: ?data=sample|sample11 reads a sample file;
+// ?season=<name> previews a look; ?today=YYYY-MM-DD (sample data only) previews another day.
 export async function startPage(root) {
   const params = new URLSearchParams(location.search);
-  const url = params.get('data') === 'sample' ? 'sample-data.csv' : SHEET_CSV_URL;
-  const config = url ? await loadConfig(url) : null;
-  if (config && params.get('season')) {
-    const { toConfig } = await import('./sheet.js');
-    config.season = toConfig([['season_look', '', params.get('season')]]).season;
+  const sample = SAMPLES[params.get('data')];
+  const batches = await loadBatches(sample ?? SHEET_CSV_URL);
+  const previewDay = sample && /^\d{4}-\d{2}-\d{2}$/.test(params.get('today') ?? '') ? params.get('today') : null;
+  const model = resolvePageModel(batches, params, previewDay ?? todayInIndia());
+  if (model.kind === 'batch' && params.get('season')) {
+    model.season = toConfig([['season_look', '', params.get('season')]]).season;
   }
-  renderPage(buildPageModel(config), root);
+  renderPage(model, root);
 }
