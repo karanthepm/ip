@@ -6,6 +6,9 @@ export const SHEET_CSV_URL =
 export const SAVE_URL =
   'https://script.google.com/macros/s/AKfycbz8cmJhdrFcrffhQ5iJXnjgzvx0vYq0dGbmMndKkW42CV8cs80x3sk6Q8_lIYwn-dnNLw/exec';
 
+// Site address without https://, used to build each batch's own link (…/ip/?batch=<name>).
+export const SITE_BASE = 'karanthepm.github.io/ip';
+
 export const FIXED = {
   registrationLinkText: 'karanthepm.github.io/ip',
   videoUrl: 'https://youtu.be/h_bq8gqWxyE',
@@ -36,3 +39,12 @@ export const FIELDS = [
   { key: 'phone_1', required: true },
   { key: 'phone_2', required: false },
 ];
+
+// Version 1.1: one row per batch. Row 1 of the Sheet holds these headers, in this order.
+export const BATCH_COLUMNS = [
+  'batch', 'show_on_main', 'ended', 'last_day', 'created_at',
+  ...FIELDS.map((f) => f.key),
+];
+
+// Link names that would clash with the site's own pages and folders.
+export const RESERVED_NAMES = ['share', 'update', 'assets', 'css', 'js', 'docs', 'index', 'apps-script', 'tests'];

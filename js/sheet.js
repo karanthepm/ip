@@ -54,14 +54,21 @@ export function toConfig(rows) {
   return config;
 }
 
-export async function loadConfig(url, fetchFn = fetch) {
+// Fetches the published CSV and returns its rows, or null when it is not usable
+// (network error, non-200, empty body, or an HTML sign-in/error page instead of CSV).
+export async function fetchRows(url, fetchFn = fetch) {
   try {
     const response = await fetchFn(url, { cache: 'no-store' });
     if (!response.ok) return null;
     const text = await response.text();
-    if (text.trim() === '' || text.trimStart().startsWith('<')) return null; // HTML = sign-in/error page, not CSV
-    return toConfig(parseCsv(text));
+    if (text.trim() === '' || text.trimStart().startsWith('<')) return null;
+    return parseCsv(text);
   } catch {
     return null;
   }
+}
+
+export async function loadConfig(url, fetchFn = fetch) {
+  const rows = await fetchRows(url, fetchFn);
+  return rows ? toConfig(rows) : null;
 }
