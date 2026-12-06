@@ -28,6 +28,7 @@ export function createMockScript(rows, today) {
       const problem = nameError(values.batch ?? '', batches(), today, { isNew: true });
       if (problem) return fail(problem);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(values.last_day ?? '')) return fail('Please choose the last day of the program.');
+      if (values.last_day < today) return fail("This last day has already passed. Pick the program's real last day.");
       const row = Object.fromEntries(BATCH_COLUMNS.map((k) => [k, values[k] ?? '']));
       Object.assign(row, { ended: '', show_on_main: '', created_at: new Date().toISOString() });
       table.push(row);

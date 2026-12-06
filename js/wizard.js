@@ -82,6 +82,7 @@ export function saveBlocker(values, { isNew, batches, today }) {
     if (!canLeaveLookStep(values)) return 'Please choose a look.';
   }
   if (!isIsoDate(values.last_day)) return 'Please choose the last day of the program.';
+  if (isNew && values.last_day < today) return "This last day has already passed. Pick the program's real last day.";
   return null;
 }
 
@@ -182,6 +183,17 @@ export function suggestLastDay(datesText, today) {
   return last;
 }
 
+// What the last-day box should hold after the dates text changes (until Karan sets the last day
+// himself). Editing matters as much as adding: a postponed batch must not end on its old last day.
+export function lastDayAfterDatesChange({ isNew, current, dates, today }) {
+  const suggestion = suggestLastDay(dates, today);
+  if (suggestion) {
+    return { value: suggestion, hint: isNew ? 'Suggested from the dates — check it.' : 'Dates changed — last day updated, check it.' };
+  }
+  if (isNew) return { value: '', hint: 'Pick the last day of the program.' };
+  return { value: current, hint: 'Dates changed — please check the last day.' };
+}
+
 // ---- Talking to the save script ----
 
 const NETWORK_ERROR = 'Could not reach Google. Check your internet and try again.';
@@ -222,6 +234,14 @@ export function applyRecentSave(batch, saved, now) {
   return { ...batch, ...toConfig(rows) };
 }
 
+// A batch created or reopened in the last 10 minutes is not in Google's published copy yet.
+// The wizard saved its full row on this phone; add it as the newest batch so the share page finds it.
+export function withRecentBatch(batches, saved, now) {
+  if (!batches || !saved || !saved.full || !saved.values || !saved.batch || now - saved.at > RECENT_MS) return batches;
+  const [recent] = rowsToBatches([{ ...saved.values, batch: saved.batch, ended: '', show_on_main: '', created_at: '9999' }]);
+  return [...batches, recent];
+}
+
 const RECENT_KEY = 'ip-recent-save';
 export function readRecentSave() {
   try {
@@ -230,12 +250,22 @@ export function readRecentSave() {
     return null;
   }
 }
-function writeRecentSave(batchName, values) {
+function forgetRecentSave(batchName) {
+  try {
+    if (readRecentSave()?.batch === batchName) localStorage.removeItem(RECENT_KEY);
+  } catch {
+    /* storage unavailable: nothing to forget */
+  }
+}
+
+// full = values is the batch's whole row (a new or reopened batch), not just the changed fields.
+function writeRecentSave(batchName, values, { full = false } = {}) {
   try {
     const previous = readRecentSave();
     const sameBatch = previous && previous.batch === batchName && Date.now() - previous.at <= RECENT_MS;
     const merged = sameBatch ? { ...previous.values, ...values } : values;
-    localStorage.setItem(RECENT_KEY, JSON.stringify({ at: Date.now(), batch: batchName, values: merged }));
+    const record = { at: Date.now(), batch: batchName, full: full || Boolean(sameBatch && previous.full), values: merged };
+    localStorage.setItem(RECENT_KEY, JSON.stringify(record));
   } catch {
     /* storage unavailable: share page falls back to the Sheet */
   }
@@ -410,8 +440,10 @@ export async function startWizard(root) {
   }
 
   // ---- Batch list ----
-  async function runAction(body, doneText) {
+  async function runAction(body, doneText, onDone) {
+    root.querySelectorAll('button').forEach((b) => { b.disabled = true; }); // no double taps
     const reply = await api(body);
+    if (reply.ok && onDone) onDone();
     const problem = reply.ok ? await refresh() : reply.error;
     state.notice = problem ? { text: problem, kind: 'error' } : { text: doneText, kind: 'ok' };
     renderList();
@@ -443,7 +475,11 @@ export async function startWizard(root) {
     const row = el('div', 'buttons');
     row.append(button('Use as starting point', 'outline', () => startAdd(batch)));
     const reopen = canReopen(batch, state.batches, today);
-    const reopenButton = button('Reopen', 'outline', () => runAction({ action: 'reopen', batch: batch.batch }, `“${batch.batch}” is running again.`));
+    const reopenButton = button('Reopen', 'outline', () => runAction(
+      { action: 'reopen', batch: batch.batch },
+      `“${batch.batch}” is running again. Its link works for parents in about 5 minutes. Tap “Show on main link” if it should be there again.`,
+      () => writeRecentSave(batch.batch, valuesOf(batch), { full: true }),
+    ));
     reopenButton.disabled = !reopen.ok;
     row.append(reopenButton);
     card.append(row);
@@ -481,7 +517,7 @@ export async function startWizard(root) {
     const actions = el('div', 'actions');
     actions.append(
       button('Cancel', 'outline', renderList),
-      button('End batch', 'primary', () => runAction({ action: 'end', batch: batch.batch }, `“${batch.batch}” has ended.`)),
+      button('End batch', 'primary', () => runAction({ action: 'end', batch: batch.batch }, `“${batch.batch}” has ended.`, () => forgetRecentSave(batch.batch))),
     );
     show(panel, actions);
   }
@@ -510,7 +546,7 @@ export async function startWizard(root) {
       name: batch.batch,
       steps: stepsFor({ isNew: false }),
       at: 0,
-      lastDayTouched: isIsoDate(values.last_day),
+      lastDayTouched: false,
     };
     renderFlow();
   }
@@ -626,10 +662,10 @@ export async function startWizard(root) {
           setHint('');
         }
         if (key === 'dates' && !flow.lastDayTouched && lastDayInput) {
-          const suggestion = suggestLastDay(v, today);
-          flow.values.last_day = suggestion;
-          lastDayInput.value = suggestion;
-          setHint(suggestion ? 'Suggested from the dates — check it.' : 'Pick the last day of the program.');
+          const next = lastDayAfterDatesChange({ isNew: flow.isNew, current: flow.values.last_day, dates: v, today });
+          flow.values.last_day = next.value;
+          lastDayInput.value = next.value;
+          setHint(next.hint);
         }
       });
       panel.append(label);
@@ -717,11 +753,13 @@ export async function startWizard(root) {
       status.textContent = reply.error;
       return;
     }
-    writeRecentSave(name, saved);
+    writeRecentSave(name, saved, { full: flow.isNew });
     const problem = await refresh();
     state.flow = null;
     const panel = el('div', 'panel');
-    panel.append(statusLine('Saved ✓ — the parents’ page updates within about 5 minutes.', 'ok'));
+    panel.append(statusLine(flow.isNew
+      ? 'Saved ✓ — the new link works for parents in about 5 minutes.'
+      : 'Saved ✓ — the parents’ page updates within about 5 minutes.', 'ok'));
     if (problem) panel.append(statusLine(problem, 'error'));
     const actions = el('div', 'actions');
     actions.append(

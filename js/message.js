@@ -1,6 +1,6 @@
 import { FIXED, SHEET_CSV_URL, SITE_BASE } from './settings.js';
 import { loadBatches, resolveBatch, featuredBatch, normaliseName, todayInIndia } from './batches.js';
-import { applyRecentSave, readRecentSave } from './wizard.js';
+import { applyRecentSave, readRecentSave, withRecentBatch } from './wizard.js';
 
 const MESSAGE_FIELDS = ['season_title', 'area', 'teachers', 'dates', 'message_time', 'venue', 'phone_1'];
 
@@ -85,13 +85,14 @@ export async function startShare(root) {
     showStatus(root, 'Could not load the Sheet. Check your internet and reload.');
     return;
   }
-  const picked = pickShareBatch(batches, params, todayInIndia());
+  const recent = readRecentSave();
+  const picked = pickShareBatch(withRecentBatch(batches, recent, Date.now()), params, todayInIndia());
   if (picked.status !== 'running') {
     showStatus(root, STATUS_TEXT[picked.status]);
     return;
   }
   // Shows a save made in the wizard in the last 10 minutes, while Google's published copy catches up.
-  const config = applyRecentSave(picked.batch, readRecentSave(), Date.now());
+  const config = applyRecentSave(picked.batch, recent, Date.now());
   document.body.dataset.season = config.season.toLowerCase();
 
   const text = buildMessage(config);

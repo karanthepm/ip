@@ -24,10 +24,11 @@ function rowToBatch(headers, row) {
 }
 
 // Sheet rows → batches. Reads both the old one-batch layout and the one-row-per-batch layout,
-// so the site keeps working while the Sheet is being moved over.
+// so the site keeps working while the Sheet is being moved over. Only a Sheet whose first cell
+// is "batch" is the new layout; anything else is read the old way (key in A, value in C).
 export function toBatches(rows) {
   if (rows.length === 0) return [];
-  if ((rows[0][0] ?? '').trim() === 'Key') return [{ ...toConfig(rows), ...LEGACY_BATCH }];
+  if ((rows[0][0] ?? '').trim() !== 'batch') return [{ ...toConfig(rows), ...LEGACY_BATCH }];
   const headers = rows[0].map((h) => h.trim());
   return rows
     .slice(1)

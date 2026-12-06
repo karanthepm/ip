@@ -261,3 +261,10 @@ test('an empty row in the middle of the Sheet stays put and is not listed', () =
   post({ action: 'update', batch: 'winter-rohini', values: { area: 'Rohini' } });
   assert.deepEqual(sheet.grid.map((r) => r[col('batch')]), ['batch', 'winter-rohini', '', 'winter-rohini-2', 'summer-old']);
 });
+
+test('create refuses a last day that has already passed', () => {
+  const { post, sheet } = makeScript({ grid: baseGrid() });
+  assert.match(post({ action: 'create', values: { batch: 'summer-new', last_day: '2026-06-21' } }).error, /already passed/);
+  assert.equal(sheet.writes.length, 0);
+  assert.equal(post({ action: 'create', values: { batch: 'today-one', last_day: '2026-12-07' } }).ok, true);
+});

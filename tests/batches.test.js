@@ -129,3 +129,17 @@ test('loadBatches returns null for HTML body / 404 / reject', async () => {
   const good = await loadBatches('https://x', async () => ({ ok: true, status: 200, text: async () => rowsText }));
   assert.equal(good.length, 3);
 });
+
+test('any first cell other than "batch" is read as the old one-batch layout', () => {
+  const rows = parseCsv(legacyText);
+  rows[0][0] = 'Field';
+  const [b] = toBatches(rows);
+  assert.equal(b.batch, 'winter-rohini');
+  assert.equal(b.area, 'North Delhi');
+});
+
+test('a byte-order mark before "batch" still reads as the row layout', () => {
+  const rows = parseCsv(rowsText);
+  rows[0][0] = '﻿batch';
+  assert.equal(toBatches(rows).length, 3);
+});

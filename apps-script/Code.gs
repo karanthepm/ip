@@ -95,7 +95,9 @@ var ACTIONS = {
     var name = String(values.batch || '').trim();
     var nameProblem = nameError_(table, name);
     if (nameProblem) return fail_(nameProblem);
-    if (!isIsoDate_(String(values.last_day || '').trim())) return fail_('Please choose the last day of the program.');
+    var lastDay = String(values.last_day || '').trim();
+    if (!isIsoDate_(lastDay)) return fail_('Please choose the last day of the program.');
+    if (lastDay < table.today) return fail_('This last day has already passed. Pick the program\'s real last day.');
 
     var row = table.headers.map(function (header) {
       if (header === 'batch') return name;

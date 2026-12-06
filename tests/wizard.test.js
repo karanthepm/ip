@@ -195,3 +195,63 @@ test('stepsFor leaves the look out of the first step for a new batch and adds th
     assert.equal(keys.indexOf('last_day'), keys.indexOf('dates') + 1);
   }
 });
+
+// ---- Final review fixes ----
+import { withRecentBatch, lastDayAfterDatesChange } from '../js/wizard.js';
+import { pickShareBatch } from '../js/message.js';
+
+test('withRecentBatch adds a just-created batch so the share page finds it before Google catches up', () => {
+  const published = rowsToBatches(v11Rows());
+  const now = 1_000_000;
+  const saved = { at: now - 60_000, batch: 'christmas-pitampura', full: true, values: { ...draftFrom(published[0]), batch: 'christmas-pitampura', season_look: 'Christmas', last_day: '2026-12-29' } };
+  const batches = withRecentBatch(published, saved, now);
+  const picked = pickShareBatch(batches, new URLSearchParams('batch=christmas-pitampura'), '2026-12-07');
+  assert.equal(picked.status, 'running');
+  assert.equal(picked.batch.season, 'Christmas');
+  assert.equal(picked.batch.batch, 'christmas-pitampura');
+  const featured = withRecentBatch(published, { ...saved, values: { ...saved.values, show_on_main: 'TRUE' } }, now);
+  assert.equal(featured.at(-1).showOnMain, false, 'the phone copy never takes the main link');
+});
+
+test('withRecentBatch makes a just-reopened batch beat its ended copy', () => {
+  const published = rowsToBatches(v11Rows()).map((b) => (b.batch === 'winter-rohini' ? { ...b, ended: '2026-12-06', showOnMain: false } : b));
+  const reopened = { at: 10, batch: 'winter-rohini', full: true, values: { ...draftFrom(published[0]), season_look: 'Winter', batch: 'winter-rohini', last_day: '2027-01-03' } };
+  const picked = pickShareBatch(withRecentBatch(published, reopened, 20), new URLSearchParams('batch=winter-rohini'), '2026-12-07');
+  assert.equal(picked.status, 'running');
+});
+
+test('withRecentBatch ignores an old save, a partial save, or no save', () => {
+  const published = rowsToBatches(v11Rows());
+  const values = { batch: 'new-one', last_day: '2027-01-01' };
+  assert.equal(withRecentBatch(published, { at: 0, batch: 'new-one', full: true, values }, 11 * 60_000).length, 3);
+  assert.equal(withRecentBatch(published, { at: 0, batch: 'new-one', values }, 1).length, 3);
+  assert.equal(withRecentBatch(published, null, 1).length, 3);
+  assert.equal(withRecentBatch(null, { at: 0, batch: 'new-one', full: true, values }, 1), null);
+});
+
+test('saveBlocker refuses a new batch whose last day has already passed', () => {
+  const batches = rowsToBatches(v11Rows());
+  const draft = { ...draftFrom(batches[2]), batch: 'summer-new', season_look: 'Summer', last_day: '2026-06-21' };
+  assert.match(saveBlocker(draft, { isNew: true, batches, today: '2026-12-07' }), /already passed/);
+  assert.equal(saveBlocker({ ...draft, last_day: '2026-12-07' }, { isNew: true, batches, today: '2026-12-07' }), null);
+  assert.equal(saveBlocker({ ...draft, last_day: '2026-06-21' }, { isNew: false, batches, today: '2026-12-07' }), null, 'editing an older batch is not blocked');
+});
+
+test('lastDayAfterDatesChange: postponing an existing batch moves its last day', () => {
+  const result = lastDayAfterDatesChange({ isNew: false, current: '2027-01-03', dates: '14th Jan to 17th Jan 2027', today: '2026-12-07' });
+  assert.equal(result.value, '2027-01-17');
+  assert.match(result.hint, /updated/);
+});
+
+test('lastDayAfterDatesChange keeps an existing last day when the new dates cannot be read', () => {
+  const result = lastDayAfterDatesChange({ isNew: false, current: '2027-01-03', dates: 'postponed, new dates soon', today: '2026-12-07' });
+  assert.equal(result.value, '2027-01-03');
+  assert.match(result.hint, /check the last day/);
+});
+
+test('lastDayAfterDatesChange for a new batch suggests, or asks when unreadable', () => {
+  assert.equal(lastDayAfterDatesChange({ isNew: true, current: '', dates: '26th to 29th December', today: '2026-12-07' }).value, '2026-12-29');
+  const unreadable = lastDayAfterDatesChange({ isNew: true, current: '2026-12-29', dates: 'tbc', today: '2026-12-07' });
+  assert.equal(unreadable.value, '');
+  assert.match(unreadable.hint, /Pick/);
+});

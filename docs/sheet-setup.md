@@ -15,3 +15,4 @@ Rules for editing by hand:
 - Only change **column C**. Column A keys are read by the page; renaming them breaks it.
 - Leave a link blank if it's not ready: parents see "Contact the teacher" on that button.
 - Changes reach the page within about 5 minutes (Google caches the published copy).
+- Saving from the update page rewrites every batch row as plain text: a formula becomes its value, and a date typed as a date becomes `YYYY-MM-DD` text. Keep the Sheet to typed values.
