@@ -1,6 +1,6 @@
 # Connect the update wizard (one-time, about 5 minutes)
 
-Do this on a laptop, signed in to the Google account that owns "My IP Automater".
+Do this on a laptop, signed in to the Google account that owns the "IP Program Automater" Sheet (your personal builder account).
 
 1. Open the Sheet → **Extensions → Apps Script**.
 2. Delete the sample code in `Code.gs` and paste everything from `apps-script/Code.gs` in this project. Click **Save** (disk icon). Name the project `IP Program Automater`.
@@ -19,3 +19,13 @@ Do this on a laptop, signed in to the Google account that owns "My IP Automater"
 To change the passcode later: Project Settings → Script properties → edit `PASSCODE`. No redeploy needed.
 
 If you ever edit `Code.gs`: **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy** so the same URL keeps working.
+
+## Updating to version 1.1 (one row per batch)
+
+Do this only **after** the Sheet has been moved to one row per batch (row 1 starts with `batch`). The new script refuses the old layout with a clear message, so doing it early is safe but the wizard won't load until the Sheet is moved.
+
+1. Open the Sheet → **Extensions → Apps Script** → `Code.gs`.
+2. Select all, delete, and paste everything from `apps-script/Code.gs` in this project. **Save**.
+3. **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy.** The URL stays the same, so nothing changes in the website.
+4. The passcode doesn't change. Wrong passcodes: after 10 in a row the wizard locks for **5 minutes**.
+
