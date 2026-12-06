@@ -7,7 +7,8 @@
 **First thing in the morning (in this order):**
 1. **2026-12-06: plan APPROVED** (with two changes: 5-minute lockout; "Start from which batch?" + "Which look?" add flow). Build option chosen: **Claude builds in-session on Opus 5.5, task by task; final review by a separate Opus 5.5 reviewer.** Still wait for Karan's **"build"** before Task 1.
 2. Branch `v1.1-build` already exists (design + plan committed on it). Build there; `main` = live v1.
-3. Open item: Karan to **delete the old Sheet "My IP Automater"** from its owner account (older personal Gmail `krohera4…`): File → Move to trash. It's already unpublished (CSV → 401).
+3. Old Sheet "My IP Automater" — **deleted by Karan** (2026-12-06, his word).
+4. Build progress: ledger `.superpowers/sdd/2026-12-06-v1.1-batch-links/progress.md` (git-ignored) + `git log`. Karan says "build" per task.
 
 ## Live system (v1)
 
