@@ -90,8 +90,8 @@ export async function startShare(root) {
     showStatus(root, STATUS_TEXT[picked.status]);
     return;
   }
-  // The recent-save overlay rebuilds only the detail fields, so keep the batch's own name and flags.
-  const config = { ...picked.batch, ...applyRecentSave(picked.batch, readRecentSave(), Date.now()) };
+  // Shows a save made in the wizard in the last 10 minutes, while Google's published copy catches up.
+  const config = applyRecentSave(picked.batch, readRecentSave(), Date.now());
   document.body.dataset.season = config.season.toLowerCase();
 
   const text = buildMessage(config);

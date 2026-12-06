@@ -177,6 +177,11 @@ label.field input, label.field select {
   border-radius: 8px;
   font-family: inherit;
 }
+/* Long registration links wrap inside the review box instead of spilling out */
+.panel p { overflow-wrap: anywhere; }
+/* Wizard choice lists (start from which batch, which look) */
+label.field.choice { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+label.field.choice input { display: inline; width: auto; margin: 0; flex: none; }
 .status { font-weight: 600; margin: 10px 0; }
 .status.error { color: #B91C1C; }
 .status.ok { color: #15803D; }

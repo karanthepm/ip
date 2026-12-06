@@ -1,6 +1,9 @@
-import { FIELDS, SEASONS, SHEET_CSV_URL, SAVE_URL } from './settings.js';
-import { loadConfig, parseCsv, toConfig } from './sheet.js';
+import { FIELDS, SEASONS, SAVE_URL, BATCH_COLUMNS, SITE_BASE } from './settings.js';
+import { parseCsv, toConfig } from './sheet.js';
 import { isLink } from './page.js';
+import {
+  toBatches, isRunning, nameError, normaliseName, canReopen, todayInIndia, addDays,
+} from './batches.js';
 
 export const LABELS = {
   season_look: 'Season look',
@@ -8,6 +11,7 @@ export const LABELS = {
   area: 'Area (e.g. North Delhi)',
   teachers: 'Teacher name(s)',
   dates: 'Dates',
+  last_day: 'Last day of the program',
   message_time: 'Time line for WhatsApp (e.g. 10 AM onwards)',
   venue: 'Venue (full address)',
   juniors_timing: 'IP Juniors (5–8) timing',
@@ -32,6 +36,20 @@ export const WIZARD_STEPS = [
   { title: 'Contacts', keys: ['phone_1', 'phone_2'] },
 ];
 
+// The detail steps for adding or editing a batch: the last day sits right after the dates,
+// and a new batch chose its look on its own step, so the look is not asked again.
+export function stepsFor({ isNew }) {
+  return WIZARD_STEPS.map((step, i) => {
+    if (i !== 0) return step;
+    const keys = step.keys.filter((k) => !(isNew && k === 'season_look'));
+    keys.splice(keys.indexOf('dates') + 1, 0, 'last_day');
+    return { ...step, keys };
+  });
+}
+
+// Everything a batch row holds that the wizard may send.
+const EDITABLE_KEYS = [...FIELDS.map((f) => f.key), 'last_day', 'show_on_main'];
+
 function shortLabel(key) {
   return LABELS[key].replace(/ \(.*\)$/, '');
 }
@@ -54,31 +72,154 @@ export function warningsFor(values) {
   return warnings;
 }
 
-export function toPayload(passcode, values) {
+const isIsoDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
+
+// Things that must be right before saving (warnings above may still be saved).
+export function saveBlocker(values, { isNew, batches, today }) {
+  if (isNew) {
+    const problem = nameError(values.batch ?? '', batches, today, { isNew: true });
+    if (problem) return problem;
+    if (!canLeaveLookStep(values)) return 'Please choose a look.';
+  }
+  if (!isIsoDate(values.last_day)) return 'Please choose the last day of the program.';
+  return null;
+}
+
+export function cleanValues(values) {
   const clean = {};
-  for (const { key } of FIELDS) {
+  for (const key of ['batch', ...EDITABLE_KEYS]) {
     if (key in values) clean[key] = String(values[key] ?? '').trim();
   }
-  return JSON.stringify({ passcode, values: clean });
+  return clean;
 }
 
 // Only the fields Karan actually changed are sent, so a stale pre-fill can't overwrite newer values.
 export function changedValues(loaded, current) {
   const changed = {};
-  for (const { key } of FIELDS) {
+  for (const key of EDITABLE_KEYS) {
     const now = String(current[key] ?? '').trim();
     if (now !== String(loaded[key] ?? '').trim()) changed[key] = now;
   }
   return changed;
 }
 
-// Google caches the published CSV for ~5 minutes. A save from the last 10 minutes is overlaid
-// on what the Sheet returns, so the wizard and WhatsApp page show the new values immediately.
+// ---- Batches in the wizard ----
+
+// The save script's list (one object per row) → batches, using the same rules as the pages.
+export function rowsToBatches(rows) {
+  return toBatches([BATCH_COLUMNS, ...rows.map((r) => BATCH_COLUMNS.map((k) => String(r[k] ?? '')))]);
+}
+
+// A new batch's starting values: a copy of the chosen batch (or blank), with its own name,
+// last day, main-link switch and look left for Karan to choose.
+export function draftFrom(source) {
+  const draft = {};
+  for (const { key } of FIELDS) draft[key] = source ? String(source[key] ?? '') : '';
+  return { ...draft, season_look: '', batch: '', last_day: '', show_on_main: '' };
+}
+
+function valuesOf(batch) {
+  const values = {};
+  for (const { key } of FIELDS) values[key] = batch[key] ?? '';
+  return { ...values, last_day: batch.lastDay, show_on_main: batch.showOnMain ? 'TRUE' : '' };
+}
+
+// Every batch, newest first (a later row wins a tie, as rows are added in order).
+export function sourceChoices(batches) {
+  return batches
+    .map((batch, index) => ({ batch, index }))
+    .sort((a, b) => (a.batch.createdAt > b.batch.createdAt ? -1 : a.batch.createdAt < b.batch.createdAt ? 1 : b.index - a.index))
+    .map(({ batch }) => batch);
+}
+
+export function canLeaveLookStep(draft) {
+  return SEASONS.includes(draft.season_look);
+}
+
+// ---- Last day suggested from the free-text dates ----
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])\\.?';
+const DAY = '(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)';
+const YEAR = '(?:,?\\s*(\\d{4}))?';
+const DAY_MONTH = new RegExp(`(?<!\\d)${DAY}\\s*(?:of\\s+)?${MONTH}${YEAR}`, 'gi'); // 3rd Jan 2027
+const MONTH_DAY = new RegExp(`(?<![a-z])${MONTH}\\s+${DAY}${YEAR}`, 'gi'); // Jan 3, 2027
+
+function isoDate(year, monthIndex, day) {
+  const date = new Date(Date.UTC(year, monthIndex, day));
+  return date.getUTCMonth() === monthIndex && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : '';
+}
+
+// Reads the LAST date written in the dates text ("31st Dec 2026 to 3rd Jan 2027" → 2027-01-03).
+// A date without a year takes the first such date on or after the date written before it
+// (or, for the first one, on or after a month ago) — so "Dec 31 – Jan 3" ends in the new year.
+// Returns '' when no date can be read; Karan always checks the suggestion.
+export function suggestLastDay(datesText, today) {
+  const mentions = [];
+  for (const m of (datesText ?? '').matchAll(DAY_MONTH)) {
+    mentions.push({ at: m.index, day: Number(m[1]), month: m[2], year: m[3] });
+  }
+  for (const m of (datesText ?? '').matchAll(MONTH_DAY)) {
+    mentions.push({ at: m.index, day: Number(m[2]), month: m[1], year: m[3] });
+  }
+  mentions.sort((a, b) => a.at - b.at);
+
+  let ref = addDays(today, -30);
+  let last = '';
+  for (const m of mentions) {
+    const month = MONTHS.indexOf(m.month.slice(0, 3).toLowerCase());
+    let date;
+    if (m.year) {
+      date = isoDate(Number(m.year), month, m.day);
+    } else {
+      const year = Number(ref.slice(0, 4));
+      date = isoDate(year, month, m.day);
+      if (date && date < ref) date = isoDate(year + 1, month, m.day);
+    }
+    last = date;
+    if (date) ref = date;
+  }
+  return last;
+}
+
+// ---- Talking to the save script ----
+
+const NETWORK_ERROR = 'Could not reach Google. Check your internet and try again.';
+
+// body = { passcode, action, batch?, values? }. Returns the script's reply, or { ok: false, error }.
+export async function callScript(url, body, fetchFn = fetch) {
+  let text;
+  try {
+    const response = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+    });
+    text = await response.text();
+  } catch {
+    return { ok: false, error: NETWORK_ERROR };
+  }
+  let reply;
+  try {
+    reply = JSON.parse(text);
+  } catch {
+    reply = null;
+  }
+  if (!reply || typeof reply !== 'object') {
+    return { ok: false, error: 'Google sent an unexpected reply. Try again in a minute.' };
+  }
+  return reply.ok ? reply : { ok: false, error: reply.error || 'Save failed.' };
+}
+
+// ---- Recent save (shown on the share page while Google's published copy catches up) ----
+
+// Google caches the published CSV for ~5 minutes. A save for the same batch from the last
+// 10 minutes is overlaid on what the Sheet returns.
 const RECENT_MS = 10 * 60 * 1000;
-export function applyRecentSave(config, saved, now) {
-  if (!config || !saved || !saved.values || now - saved.at > RECENT_MS) return config;
-  const rows = FIELDS.map(({ key }) => [key, '', key in saved.values ? saved.values[key] : config[key]]);
-  return toConfig(rows);
+export function applyRecentSave(batch, saved, now) {
+  if (!batch || !saved || !saved.values || saved.batch !== batch.batch || now - saved.at > RECENT_MS) return batch;
+  const rows = FIELDS.map(({ key }) => [key, '', key in saved.values ? saved.values[key] : batch[key]]);
+  return { ...batch, ...toConfig(rows) };
 }
 
 const RECENT_KEY = 'ip-recent-save';
@@ -89,35 +230,14 @@ export function readRecentSave() {
     return null;
   }
 }
-function writeRecentSave(values) {
+function writeRecentSave(batchName, values) {
   try {
     const previous = readRecentSave();
-    const merged = previous && Date.now() - previous.at <= RECENT_MS ? { ...previous.values, ...values } : values;
-    localStorage.setItem(RECENT_KEY, JSON.stringify({ at: Date.now(), values: merged }));
+    const sameBatch = previous && previous.batch === batchName && Date.now() - previous.at <= RECENT_MS;
+    const merged = sameBatch ? { ...previous.values, ...values } : values;
+    localStorage.setItem(RECENT_KEY, JSON.stringify({ at: Date.now(), batch: batchName, values: merged }));
   } catch {
     /* storage unavailable: share page falls back to the Sheet */
-  }
-}
-
-const NETWORK_ERROR = 'Could not reach Google. Check your internet and try again.';
-
-export async function saveBatch(url, payload, fetchFn = fetch) {
-  let text;
-  try {
-    const response = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload,
-    });
-    text = await response.text();
-  } catch {
-    return { ok: false, error: NETWORK_ERROR };
-  }
-  try {
-    const reply = JSON.parse(text);
-    return reply.ok ? { ok: true } : { ok: false, error: reply.error || 'Save failed.' };
-  } catch {
-    return { ok: false, error: 'Google sent an unexpected reply. Try again in a minute.' };
   }
 }
 
@@ -129,6 +249,19 @@ function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, kind, onClick) {
+  const node = el('button', `btn ${kind}`, label);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function linkButton(label, href) {
+  const node = el('a', 'btn outline', label);
+  node.href = href;
   return node;
 }
 
@@ -145,7 +278,7 @@ function inputFor(key, value, onChange) {
     input.value = SEASONS.includes(value) ? value : 'Winter';
   } else {
     input = document.createElement('input');
-    input.type = key.startsWith('link_') ? 'url' : 'text';
+    input.type = key === 'last_day' ? 'date' : key.startsWith('link_') ? 'url' : 'text';
     if (key.startsWith('phone_')) input.inputMode = 'tel';
     input.value = value;
     input.autocomplete = 'off';
@@ -153,7 +286,23 @@ function inputFor(key, value, onChange) {
   input.addEventListener('input', () => onChange(input.value));
   input.addEventListener('change', () => onChange(input.value));
   label.append(input);
-  return label;
+  return { label, input };
+}
+
+function choiceList(name, options, selected, onPick) {
+  const panel = el('div', 'panel');
+  for (const option of options) {
+    const label = el('label', 'field choice');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = name;
+    radio.value = option.value;
+    radio.checked = option.value === selected;
+    radio.addEventListener('change', () => onPick(option.value));
+    label.append(radio, document.createTextNode(` ${option.text}`));
+    panel.append(label);
+  }
+  return panel;
 }
 
 function readRemembered() {
@@ -173,77 +322,52 @@ function remember(passcode, keep) {
   }
 }
 
+const SAMPLE_ROWS_URL = 'sample-data-v1.1.csv';
+
+// Browser entry. Dev preview only (not linked anywhere): ?data=sample11&mock=1 uses a pretend
+// save script over the sample file; add &today=YYYY-MM-DD to preview another day.
 export async function startWizard(root) {
   const params = new URLSearchParams(location.search);
-  let config;
-  if (params.get('data') === 'sample') {
-    config = toConfig(parseCsv(await (await fetch('sample-data.csv')).text()));
+  const mock = params.get('mock') === '1' && params.get('data') === 'sample11';
+  const today = mock && isIsoDate(params.get('today')) ? params.get('today') : todayInIndia();
+  const pagesQuery = mock ? '&data=sample11' : '';
+
+  let send;
+  if (mock) {
+    const { createMockScript } = await import('./wizard-mock.js');
+    const [headers, ...lines] = parseCsv(await (await fetch(SAMPLE_ROWS_URL)).text());
+    send = createMockScript(lines.map((r) => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? '']))), today);
   } else {
-    config = applyRecentSave(await loadConfig(SHEET_CSV_URL), readRecentSave(), Date.now());
-  }
-  const loaded = Object.fromEntries(FIELDS.map(({ key }) => [key, config ? config[key] : '']));
-  const values = { ...loaded };
-  let step = 0;
-
-  function render() {
-    root.replaceChildren();
-    if (!config) {
-      root.append(el('p', 'status error', 'Could not load the current batch. Check your internet and reload this page — saving is off until it loads, so nothing gets wiped.'));
-      const reload = el('button', 'btn primary', 'Reload');
-      reload.type = 'button';
-      reload.addEventListener('click', () => location.reload());
-      root.append(reload);
-      return;
-    }
-    if (step < WIZARD_STEPS.length) renderStep();
-    else renderReview();
+    send = (body) => callScript(SAVE_URL, body);
   }
 
-  function navButtons(onBack, nextLabel, onNext) {
-    const actions = el('div', 'actions');
-    if (onBack) {
-      const back = el('button', 'btn outline', 'Back');
-      back.type = 'button';
-      back.addEventListener('click', onBack);
-      actions.append(back);
+  const state = { passcode: '', batches: [], showEnded: false, notice: null, flow: null };
+  const api = (body) => send({ passcode: state.passcode, ...body });
+  const pageLink = (name) => `./?batch=${encodeURIComponent(name)}${pagesQuery}`;
+  const shareLink = (name) => `share.html?batch=${encodeURIComponent(name)}${pagesQuery}`;
+
+  async function refresh() {
+    const reply = await api({ action: 'list' });
+    if (!reply.ok) return reply.error;
+    if (!Array.isArray(reply.rows)) {
+      return 'The save script needs updating to version 1.1 (see docs/apps-script-setup.md), then reload this page.';
     }
-    const next = el('button', 'btn primary', nextLabel);
-    next.type = 'button';
-    next.addEventListener('click', onNext);
-    actions.append(next);
-    return actions;
+    state.batches = rowsToBatches(reply.rows);
+    return null;
   }
 
-  function renderStep() {
-    const current = WIZARD_STEPS[step];
-    root.append(el('p', 'meta', `Step ${step + 1} of ${WIZARD_STEPS.length + 1} · ${current.title}`));
-    const panel = el('div', 'panel');
-    for (const key of current.keys) {
-      panel.append(inputFor(key, values[key], (v) => { values[key] = v; }));
-    }
-    root.append(panel);
-    root.append(
-      navButtons(step > 0 ? () => { step--; render(); } : null, 'Next', () => { step++; render(); window.scrollTo(0, 0); }),
-    );
+  function show(...nodes) {
+    root.replaceChildren(...nodes);
+    window.scrollTo(0, 0);
   }
 
-  function renderReview() {
-    root.append(el('p', 'meta', `Step ${WIZARD_STEPS.length + 1} of ${WIZARD_STEPS.length + 1} · Review & save`));
-    const warnings = warningsFor(values);
-    if (warnings.length) {
-      const list = el('ul', 'warnings');
-      for (const w of warnings) list.append(el('li', '', w));
-      root.append(list);
-    }
-    const panel = el('div', 'panel');
-    for (const { key } of FIELDS) {
-      const row = el('p', '');
-      row.append(el('strong', '', `${shortLabel(key)}: `), document.createTextNode(values[key] || '—'));
-      panel.append(row);
-    }
-    root.append(panel);
+  function statusLine(text, kind = '') {
+    return el('p', `status ${kind}`.trim(), text);
+  }
 
-    const pass = el('div', 'panel');
+  // ---- Passcode ----
+  function renderPasscode(error) {
+    const form = el('form', 'panel');
     const label = el('label', 'field', 'Passcode');
     const input = document.createElement('input');
     input.type = 'password';
@@ -255,51 +379,358 @@ export async function startWizard(root) {
     keep.type = 'checkbox';
     keep.checked = input.value !== '';
     keepLabel.append(keep, document.createTextNode(' Remember on this phone'));
-    pass.append(label, keepLabel);
-    root.append(pass);
-
-    const status = el('p', 'status', '');
-    const actions = navButtons(() => { step--; render(); }, 'Save', async () => {
-      const saveButton = actions.lastElementChild;
-      if (!SAVE_URL) {
-        status.className = 'status error';
-        status.textContent = 'Saving is not connected yet (SAVE_URL is empty).';
-        return;
-      }
+    const open = el('button', 'btn primary', 'Open');
+    open.type = 'submit';
+    const status = error ? statusLine(error, 'error') : statusLine('');
+    const actions = el('div', 'actions');
+    actions.append(open);
+    form.append(label, keepLabel, actions, status);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
       if (input.value.trim() === '') {
         status.className = 'status error';
         status.textContent = 'Enter your passcode.';
         return;
       }
-      const changes = changedValues(loaded, values);
-      if (Object.keys(changes).length === 0) {
+      open.disabled = true;
+      status.className = 'status';
+      status.textContent = 'Checking…';
+      state.passcode = input.value;
+      const problem = await refresh();
+      open.disabled = false;
+      if (problem) {
+        status.className = 'status error';
+        status.textContent = problem;
+        return;
+      }
+      remember(input.value, keep.checked);
+      renderList();
+    });
+    show(el('p', 'meta', 'Enter your passcode to see and change your batches.'), form);
+  }
+
+  // ---- Batch list ----
+  async function runAction(body, doneText) {
+    const reply = await api(body);
+    const problem = reply.ok ? await refresh() : reply.error;
+    state.notice = problem ? { text: problem, kind: 'error' } : { text: doneText, kind: 'ok' };
+    renderList();
+  }
+
+  function batchCard(batch) {
+    const card = el('section', 'card');
+    card.append(el('h2', 'card-title', batch.batch));
+    card.append(el('p', 'card-timing', [batch.season_title, batch.dates].filter(Boolean).join(' · ')));
+    if (batch.showOnMain) card.append(el('p', 'status ok', 'Shown on the main link'));
+    const row = el('div', 'buttons');
+    row.append(
+      button('Edit', 'primary', () => startEdit(batch)),
+      linkButton('WhatsApp message', shareLink(batch.batch)),
+      linkButton('Parents’ page', pageLink(batch.batch)),
+    );
+    if (!batch.showOnMain) {
+      row.append(button('Show on main link', 'outline', () => runAction({ action: 'feature', batch: batch.batch }, `“${batch.batch}” is now on the main link.`)));
+    }
+    row.append(button('End batch', 'outline', () => renderEndConfirm(batch)));
+    card.append(row);
+    return card;
+  }
+
+  function endedCard(batch) {
+    const card = el('section', 'card');
+    card.append(el('h2', 'card-title', `${batch.batch} (ended)`));
+    card.append(el('p', 'card-timing', [batch.season_title, batch.dates].filter(Boolean).join(' · ')));
+    const row = el('div', 'buttons');
+    row.append(button('Use as starting point', 'outline', () => startAdd(batch)));
+    const reopen = canReopen(batch, state.batches, today);
+    const reopenButton = button('Reopen', 'outline', () => runAction({ action: 'reopen', batch: batch.batch }, `“${batch.batch}” is running again.`));
+    reopenButton.disabled = !reopen.ok;
+    row.append(reopenButton);
+    card.append(row);
+    if (!reopen.ok) card.append(el('p', 'meta', reopen.reason));
+    return card;
+  }
+
+  function renderList() {
+    const nodes = [];
+    if (state.notice) nodes.push(statusLine(state.notice.text, state.notice.kind));
+    state.notice = null;
+    const ordered = sourceChoices(state.batches);
+    const running = ordered.filter((b) => isRunning(b, today));
+    const ended = ordered.filter((b) => !isRunning(b, today));
+
+    nodes.push(el('p', 'meta', 'Running batches'));
+    if (running.length === 0) nodes.push(el('p', 'status', 'No running batches.'));
+    running.forEach((b) => nodes.push(batchCard(b)));
+    const actions = el('div', 'actions');
+    actions.append(button('Add new batch', 'primary', () => startAdd(null)));
+    if (ended.length) {
+      actions.append(button(state.showEnded ? 'Hide ended batches' : `Show ended batches (${ended.length})`, 'outline', () => {
+        state.showEnded = !state.showEnded;
+        renderList();
+      }));
+    }
+    nodes.push(actions);
+    if (state.showEnded) ended.forEach((b) => nodes.push(endedCard(b)));
+    show(...nodes);
+  }
+
+  function renderEndConfirm(batch) {
+    const panel = el('div', 'panel');
+    panel.append(el('p', '', `End “${batch.batch}”? Its link will show “This program has ended”, and it leaves the main link.`));
+    const actions = el('div', 'actions');
+    actions.append(
+      button('Cancel', 'outline', renderList),
+      button('End batch', 'primary', () => runAction({ action: 'end', batch: batch.batch }, `“${batch.batch}” has ended.`)),
+    );
+    show(panel, actions);
+  }
+
+  // ---- Add / edit flow ----
+  function startAdd(source) {
+    state.flow = {
+      isNew: true,
+      source,
+      sourceChosen: Boolean(source),
+      values: draftFrom(source),
+      loaded: {},
+      steps: stepsFor({ isNew: true }),
+      at: 'source',
+      lastDayTouched: false,
+    };
+    renderFlow();
+  }
+
+  function startEdit(batch) {
+    const values = valuesOf(batch);
+    state.flow = {
+      isNew: false,
+      values,
+      loaded: { ...values },
+      name: batch.batch,
+      steps: stepsFor({ isNew: false }),
+      at: 0,
+      lastDayTouched: isIsoDate(values.last_day),
+    };
+    renderFlow();
+  }
+
+  function flowOrder(flow) {
+    const details = flow.steps.map((_, i) => i);
+    return flow.isNew ? ['source', 'name', 'look', ...details, 'review'] : [...details, 'review'];
+  }
+
+  function stepHeader(flow, title) {
+    const order = flowOrder(flow);
+    const who = flow.isNew ? 'New batch' : `Editing “${flow.name}”`;
+    return el('p', 'meta', `${who} · Step ${order.indexOf(flow.at) + 1} of ${order.length} · ${title}`);
+  }
+
+  function go(offset) {
+    const order = flowOrder(state.flow);
+    const next = order.indexOf(state.flow.at) + offset;
+    if (next < 0) return renderList();
+    state.flow.at = order[next];
+    renderFlow();
+  }
+
+  function flowButtons(canNext, nextLabel = 'Next') {
+    const actions = el('div', 'actions');
+    actions.append(button('Back', 'outline', () => go(-1)));
+    const next = button(nextLabel, 'primary', () => go(1));
+    next.disabled = !canNext;
+    actions.append(next);
+    return { actions, next };
+  }
+
+  function renderFlow() {
+    const { at } = state.flow;
+    if (at === 'source') return renderSource();
+    if (at === 'name') return renderName();
+    if (at === 'look') return renderLook();
+    if (at === 'review') return renderReview();
+    return renderDetails(at);
+  }
+
+  function renderSource() {
+    const flow = state.flow;
+    const options = sourceChoices(state.batches).map((b, i) => ({
+      value: String(i),
+      text: `${b.batch}${isRunning(b, today) ? '' : ' (ended)'} — ${[b.season_title, b.dates].filter(Boolean).join(', ')}`,
+      batch: b,
+    }));
+    options.push({ value: 'blank', text: 'Blank (start empty)', batch: null });
+    const chosen = flow.sourceChosen ? (options.find((o) => o.batch === flow.source)?.value ?? 'blank') : null;
+    const { actions, next } = flowButtons(chosen !== null);
+    const list = choiceList('source', options, chosen, (value) => {
+      const option = options.find((o) => o.value === value);
+      const keep = { batch: flow.values.batch };
+      flow.values = { ...draftFrom(option.batch), ...keep };
+      flow.source = option.batch;
+      flow.sourceChosen = true;
+      next.disabled = false;
+    });
+    show(stepHeader(flow, 'Start from which batch?'), el('p', 'meta', 'Its details are copied in; you can change everything.'), list, actions);
+  }
+
+  function renderName() {
+    const flow = state.flow;
+    const panel = el('div', 'panel');
+    const label = el('label', 'field', 'Link name (small letters, numbers, dashes)');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.autocapitalize = 'none';
+    input.value = flow.values.batch;
+    label.append(input);
+    const preview = el('p', 'meta', '');
+    const problem = el('p', 'status error', '');
+    panel.append(label, preview, problem);
+    const { actions, next } = flowButtons(false);
+    const update = () => {
+      const name = normaliseName(input.value);
+      flow.values.batch = name;
+      const error = nameError(name, state.batches, today, { isNew: true });
+      preview.textContent = name ? `Link: ${SITE_BASE}/?batch=${name}` : '';
+      problem.textContent = name ? error ?? '' : '';
+      next.disabled = Boolean(error);
+    };
+    input.addEventListener('input', update);
+    update();
+    show(stepHeader(flow, 'Link name'), el('p', 'meta', 'Parents get this link. It cannot be changed after saving.'), panel, actions);
+  }
+
+  function renderLook() {
+    const flow = state.flow;
+    const { actions, next } = flowButtons(canLeaveLookStep(flow.values));
+    const list = choiceList('look', SEASONS.map((s) => ({ value: s, text: s })), flow.values.season_look, (value) => {
+      flow.values.season_look = value;
+      next.disabled = !canLeaveLookStep(flow.values);
+    });
+    show(stepHeader(flow, 'Which look?'), list, actions);
+  }
+
+  function renderDetails(index) {
+    const flow = state.flow;
+    const step = flow.steps[index];
+    const panel = el('div', 'panel');
+    let lastDayInput = null;
+    let lastDayHint = null;
+    const setHint = (text) => { if (lastDayHint) lastDayHint.textContent = text; };
+
+    for (const key of step.keys) {
+      const { label, input } = inputFor(key, flow.values[key], (v) => {
+        flow.values[key] = v;
+        if (key === 'last_day') {
+          flow.lastDayTouched = v !== '';
+          setHint('');
+        }
+        if (key === 'dates' && !flow.lastDayTouched && lastDayInput) {
+          const suggestion = suggestLastDay(v, today);
+          flow.values.last_day = suggestion;
+          lastDayInput.value = suggestion;
+          setHint(suggestion ? 'Suggested from the dates — check it.' : 'Pick the last day of the program.');
+        }
+      });
+      panel.append(label);
+      if (key === 'last_day') {
+        lastDayInput = input;
+        lastDayHint = el('p', 'meta', '');
+        panel.append(lastDayHint);
+      }
+    }
+    if (lastDayInput && !flow.lastDayTouched && flow.values.last_day === '') {
+      const suggestion = suggestLastDay(flow.values.dates, today);
+      flow.values.last_day = suggestion;
+      lastDayInput.value = suggestion;
+      setHint(suggestion ? 'Suggested from the dates — check it.' : 'Pick the last day of the program.');
+    }
+    const { actions } = flowButtons(true);
+    show(stepHeader(flow, step.title), panel, actions);
+  }
+
+  function renderReview() {
+    const flow = state.flow;
+    const { values } = flow;
+    const nodes = [stepHeader(flow, 'Review & save')];
+    const warnings = warningsFor(values);
+    if (warnings.length) {
+      const list = el('ul', 'warnings');
+      for (const w of warnings) list.append(el('li', '', w));
+      nodes.push(list);
+    }
+    const panel = el('div', 'panel');
+    const rows = flow.isNew ? [['Link', `${SITE_BASE}/?batch=${values.batch}`]] : [];
+    for (const key of [...FIELDS.map((f) => f.key), 'last_day']) rows.push([shortLabel(key), values[key] || '—']);
+    for (const [name, value] of rows) {
+      const line = el('p', '');
+      line.append(el('strong', '', `${name}: `), document.createTextNode(value));
+      panel.append(line);
+    }
+    nodes.push(panel);
+
+    const switchPanel = el('div', 'panel');
+    const switchLabel = el('label', '');
+    const featured = document.createElement('input');
+    featured.type = 'checkbox';
+    featured.checked = values.show_on_main === 'TRUE';
+    featured.addEventListener('change', () => { values.show_on_main = featured.checked ? 'TRUE' : ''; });
+    switchLabel.append(featured, document.createTextNode(` Show on the main link (${SITE_BASE})`));
+    switchPanel.append(switchLabel);
+    nodes.push(switchPanel);
+
+    const blocker = saveBlocker(values, { isNew: flow.isNew, batches: state.batches, today });
+    const status = blocker ? statusLine(blocker, 'error') : statusLine('');
+    const actions = el('div', 'actions');
+    actions.append(button('Back', 'outline', () => go(-1)));
+    const save = button('Save', 'primary', () => saveFlow(save, status));
+    save.disabled = Boolean(blocker);
+    actions.append(save);
+    nodes.push(actions, status);
+    show(...nodes);
+  }
+
+  async function saveFlow(save, status) {
+    const flow = state.flow;
+    const name = flow.isNew ? flow.values.batch : flow.name;
+    let body;
+    let saved;
+    if (flow.isNew) {
+      saved = cleanValues(flow.values);
+      body = { action: 'create', values: saved };
+    } else {
+      saved = changedValues(flow.loaded, flow.values);
+      if (Object.keys(saved).length === 0) {
         status.className = 'status';
         status.textContent = 'Nothing changed — nothing to save.';
         return;
       }
-      saveButton.disabled = true;
-      status.className = 'status';
-      status.textContent = 'Saving…';
-      const result = await saveBatch(SAVE_URL, toPayload(input.value, changes));
-      saveButton.disabled = false;
-      if (result.ok) {
-        remember(input.value, keep.checked);
-        writeRecentSave(changes);
-        Object.assign(loaded, changes);
-        status.className = 'status ok';
-        status.textContent = 'Saved ✓ — the parents’ page updates within about 5 minutes.';
-        if (!root.querySelector('.share-link')) {
-          const share = el('a', 'btn outline share-link', 'Open the WhatsApp message');
-          share.href = 'share.html';
-          status.after(share);
-        }
-      } else {
-        status.className = 'status error';
-        status.textContent = result.error;
-      }
-    });
-    root.append(actions, status);
+      body = { action: 'update', batch: name, values: saved };
+    }
+    save.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Saving…';
+    const reply = await api(body);
+    if (!reply.ok) {
+      save.disabled = false;
+      status.className = 'status error';
+      status.textContent = reply.error;
+      return;
+    }
+    writeRecentSave(name, saved);
+    const problem = await refresh();
+    state.flow = null;
+    const panel = el('div', 'panel');
+    panel.append(statusLine('Saved ✓ — the parents’ page updates within about 5 minutes.', 'ok'));
+    if (problem) panel.append(statusLine(problem, 'error'));
+    const actions = el('div', 'actions');
+    actions.append(
+      linkButton('Open the WhatsApp message', shareLink(name)),
+      linkButton('Open the parents’ page', pageLink(name)),
+      button('Back to all batches', 'primary', renderList),
+    );
+    show(panel, actions);
   }
 
-  render();
+  renderPasscode();
 }

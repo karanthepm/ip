@@ -49,7 +49,7 @@ export function todayInIndia(now = new Date()) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-function addDays(isoDate, days) {
+export function addDays(isoDate, days) {
   const [y, m, d] = isoDate.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
