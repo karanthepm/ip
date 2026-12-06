@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseCsv, toConfig } from '../js/sheet.js';
-import { buildMessage, missingForMessage, whatsappUrl } from '../js/message.js';
+import { buildMessage, missingForMessage, whatsappUrl, pickShareBatch } from '../js/message.js';
+import { toBatches } from '../js/batches.js';
 
 const sampleText = readFileSync(new URL('../sample-data.csv', import.meta.url), 'utf8');
 
+// A batch (v1.1): the old one-batch sample reads as winter-rohini.
 function configWith(overrides = {}) {
   const rows = parseCsv(sampleText).map((r) => (r[0] in overrides ? [r[0], r[1], overrides[r[0]]] : r));
-  return toConfig(rows);
+  return toBatches(rows)[0];
 }
 
 test('buildMessage matches the template exactly for sample data', () => {
@@ -26,7 +28,7 @@ test('buildMessage matches the template exactly for sample data', () => {
     '',
     'Includes 7 days online sessions post the program.',
     '',
-    '🔗 Registration Link : karanthepm.github.io/ip',
+    '🔗 Registration Link : karanthepm.github.io/ip/?batch=winter-rohini',
     '',
     '🏡 Venue : Mandir Hall, Dharam Kunj Appt., Sector 9, Rohini Delhi',
     '✍ Contact: 97160 30423 , 9818734540',
@@ -60,4 +62,23 @@ test('whatsappUrl encodes newlines and emojis', () => {
   assert.ok(url.startsWith('https://wa.me/?text='));
   assert.ok(!url.includes('\n'));
   assert.equal(decodeURIComponent(url.slice('https://wa.me/?text='.length)), text);
+});
+
+const v11 = () => toBatches(parseCsv(readFileSync(new URL('../sample-data-v1.1.csv', import.meta.url), 'utf8')));
+
+test('second batch message uses its own link and dates', () => {
+  const second = v11().find((b) => b.batch === 'winter-rohini-2');
+  const text = buildMessage(second);
+  assert.match(text, /🔗 Registration Link : karanthepm\.github\.io\/ip\/\?batch=winter-rohini-2\n/);
+  assert.match(text, /📆 Date : 7th Jan to 10th Jan 2027/);
+  assert.match(text, /🎉 Art Of Living 🎉 Christmas Special/);
+});
+
+test('pickShareBatch: no ?batch → featured; named running batch; ended and unknown give a status only', () => {
+  const today = '2026-12-07';
+  assert.equal(pickShareBatch(v11(), new URLSearchParams(), today).batch.batch, 'winter-rohini');
+  assert.equal(pickShareBatch(v11(), new URLSearchParams('batch=winter-rohini-2'), today).batch.batch, 'winter-rohini-2');
+  assert.deepEqual(pickShareBatch(v11(), new URLSearchParams('batch=summer-old'), today), { status: 'ended' });
+  assert.deepEqual(pickShareBatch(v11(), new URLSearchParams('batch=nope'), today), { status: 'unknown' });
+  assert.deepEqual(pickShareBatch(v11(), new URLSearchParams(), '2027-01-19'), { status: 'none' });
 });

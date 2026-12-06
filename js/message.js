@@ -1,5 +1,5 @@
-import { FIXED, SHEET_CSV_URL } from './settings.js';
-import { loadConfig } from './sheet.js';
+import { FIXED, SHEET_CSV_URL, SITE_BASE } from './settings.js';
+import { loadBatches, resolveBatch, featuredBatch, normaliseName, todayInIndia } from './batches.js';
 import { applyRecentSave, readRecentSave } from './wizard.js';
 
 const MESSAGE_FIELDS = ['season_title', 'area', 'teachers', 'dates', 'message_time', 'venue', 'phone_1'];
@@ -20,13 +20,25 @@ export function buildMessage(config) {
     '',
     'Includes 7 days online sessions post the program.',
     '',
-    `🔗 Registration Link : ${FIXED.registrationLinkText}`,
+    `🔗 Registration Link : ${SITE_BASE}/?batch=${config.batch}`,
     '',
     `🏡 Venue : ${config.venue}`,
     `✍ Contact: ${contact}`,
     '',
     `Watch the video : ${FIXED.videoUrl}`,
   ].join('\n');
+}
+
+// Which batch the share page builds a message for: ?batch=<name>, or the main-link batch.
+// Only a running batch gets a message; otherwise just a status.
+export function pickShareBatch(batches, params, today) {
+  const asked = normaliseName(params.get('batch') ?? '');
+  if (asked === '') {
+    const batch = featuredBatch(batches, today);
+    return batch ? { status: 'running', batch } : { status: 'none' };
+  }
+  const found = resolveBatch(batches, asked, today);
+  return found.status === 'running' ? found : { status: found.status };
 }
 
 export function missingForMessage(config) {
@@ -47,20 +59,39 @@ const LABELS = {
   phone_1: 'Phone 1',
 };
 
-// Browser entry for share.html. ?data=sample reads sample-data.csv.
+const SAMPLES = { sample: 'sample-data.csv', sample11: 'sample-data-v1.1.csv' };
+
+const STATUS_TEXT = {
+  ended: 'This batch has ended, so there is no message to send.',
+  unknown: 'No batch has this link name. Open the message from the update page.',
+  none: 'No batch is shown on the main link. Open the message for a batch from the update page.',
+};
+
+function showStatus(root, text) {
+  const p = document.createElement('p');
+  p.className = 'status error';
+  p.textContent = text;
+  root.append(p);
+}
+
+// Browser entry for share.html. ?batch=<name> picks the batch (no name → the main-link batch).
+// ?data=sample|sample11 reads a sample file.
 export async function startShare(root) {
   const params = new URLSearchParams(location.search);
-  const url = params.get('data') === 'sample' ? 'sample-data.csv' : SHEET_CSV_URL;
-  const config = url ? applyRecentSave(await loadConfig(url), readRecentSave(), Date.now()) : null;
+  const batches = await loadBatches(SAMPLES[params.get('data')] ?? SHEET_CSV_URL);
   root.replaceChildren();
 
-  if (!config) {
-    const p = document.createElement('p');
-    p.className = 'status error';
-    p.textContent = 'Could not load the Sheet. Check your internet and reload.';
-    root.append(p);
+  if (!batches) {
+    showStatus(root, 'Could not load the Sheet. Check your internet and reload.');
     return;
   }
+  const picked = pickShareBatch(batches, params, todayInIndia());
+  if (picked.status !== 'running') {
+    showStatus(root, STATUS_TEXT[picked.status]);
+    return;
+  }
+  // The recent-save overlay rebuilds only the detail fields, so keep the batch's own name and flags.
+  const config = { ...picked.batch, ...applyRecentSave(picked.batch, readRecentSave(), Date.now()) };
   document.body.dataset.season = config.season.toLowerCase();
 
   const text = buildMessage(config);

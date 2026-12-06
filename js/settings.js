@@ -10,7 +10,6 @@ export const SAVE_URL =
 export const SITE_BASE = 'karanthepm.github.io/ip';
 
 export const FIXED = {
-  registrationLinkText: 'karanthepm.github.io/ip',
   videoUrl: 'https://youtu.be/h_bq8gqWxyE',
 };
 
