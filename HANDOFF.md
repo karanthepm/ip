@@ -5,7 +5,7 @@
 **Where we are:** Version 1 is LIVE and working. Version 1.1 (one link per batch) is **designed + approved** and its **implementation plan is written** — waiting for Karan to review the plan, choose how to build, and say **"build"**.
 
 **First thing in the morning (in this order):**
-1. Show Karan the v1.1 plan summary (`docs/plans/2026-12-06-v1.1-batch-links.md`, 6 tasks) and ask: approve the plan? build option (recommended: Claude builds in-session, final review on **Opus 5.5** — Karan asked for Opus for reviews)? then wait for **"build"**.
+1. **2026-12-06: plan APPROVED** (with two changes: 5-minute lockout; "Start from which batch?" + "Which look?" add flow). Build option chosen: **Claude builds in-session on Opus 5.5, task by task; final review by a separate Opus 5.5 reviewer.** Still wait for Karan's **"build"** before Task 1.
 2. Branch `v1.1-build` already exists (design + plan committed on it). Build there; `main` = live v1.
 3. Open item: Karan to **delete the old Sheet "My IP Automater"** from its owner account (older personal Gmail `krohera4…`): File → Move to trash. It's already unpublished (CSV → 401).
 
@@ -33,8 +33,10 @@ Tests: `npm test` → 54 passing. Karan's live test save on the new account **wo
 - Main link shows the batch marked **Show on main link** (Karan rotates); none running → "New programs coming soon" + numbers.
 - Karan names links himself (lowercase/numbers/dashes, unique among running, locked after first save, reserved names blocked); ended names **reusable**; two batches in the same place get distinct names (e.g. `winter-rohini-2`).
 - Auto-end **15 days after last day** (new last-day date field) + manual **End batch**; ended link → "This program has ended" + numbers.
-- Per batch: everything incl. teachers/phones; **new batch pre-fills from the latest batch**; one look + one WhatsApp message per batch (message carries the batch's own link).
+- Per batch: everything incl. teachers/phones; **Add new batch asks "Start from which batch?" (any batch or Blank, no default) then "Which look?" (no default, never copied)**; season title is copied; one look + one WhatsApp message per batch (message carries the batch's own link).
 - Storage: **one row per batch** in the same published Sheet; current batch migrates as `winter-rohini` (featured, last day 2027-01-03).
+- Lockout: 10 wrong passcodes → **5 minutes** (changed from 60, 2026-12-06).
+- Batch history: every batch stays as a row in the published Sheet forever (ended rows publicly readable in the CSV — Level 1); no delete button; "History tab" option offered, not chosen.
 - Wizard **passcode first**; ended batches read-only ("Use as starting point"); **Reopen** only if last day not passed and name free.
 - Rollout plan keeps zero downtime: new site reads the old layout too → publish site, then migrate Sheet, then Karan redeploys script.
 
