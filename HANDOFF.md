@@ -1,14 +1,25 @@
 # IP Program Automater — Handoff
 
-## §0 Resume here — session end 2026-12-06 (night)
+## §0 Resume here — session end 2026-12-07 16:45 IST
 
-**Where we are:** Version 1 is LIVE and working. Version 1.1 (one link per batch) is **designed + approved** and its **implementation plan is written** — waiting for Karan to review the plan, choose how to build, and say **"build"**.
+**Where we are:** Version 1 is still LIVE (`main`). Version 1.1 (one link per batch) is **BUILT and REVIEWED** on branch `v1.1-build` (HEAD `d8b8c47`, 110 tests passing). Plan Tasks 1–5 done; Opus 5.5 final review done and its fixes committed. **Nothing published, live Sheet and live Apps Script untouched.** Only **Task 6 (rollout)** is left.
 
-**First thing in the morning (in this order):**
-1. **2026-12-06: plan APPROVED** (with two changes: 5-minute lockout; "Start from which batch?" + "Which look?" add flow). Build option chosen: **Claude builds in-session on Opus 5.5, task by task; final review by a separate Opus 5.5 reviewer.** Still wait for Karan's **"build"** before Task 1.
-2. Branch `v1.1-build` already exists (design + plan committed on it). Build there; `main` = live v1.
-3. Old Sheet "My IP Automater" — **deleted by Karan** (2026-12-06, his word).
-4. Build progress: ledger `.superpowers/sdd/2026-12-06-v1.1-batch-links/progress.md` (git-ignored) + `git log`. Karan says "build" per task.
+**First thing next session — Task 6, Karan approves EACH step (ask "go" per step):**
+1. *(Optional)* Karan previews locally. Start the preview server (see "Notes for the next builder"), then:
+   - parents' page `http://127.0.0.1:8765/?data=sample11` (+ `&batch=winter-rohini-2`, `&batch=summer-old`, `&today=2027-01-19`)
+   - wizard `http://127.0.0.1:8765/update.html?data=sample11&mock=1` (pretend script; any passcode except "wrong")
+2. **Before publishing:** check cell A1 of the live published CSV (`SHEET_CSV_URL` in `js/settings.js`) — only the first line. Expected `Key` (the new code reads anything except `batch` as the old layout, so `Key` or any label is fine). Then merge `v1.1-build` → `main`, push; GitHub Pages rebuilds. Verify live: main link still shows today's winter batch (now as `winter-rohini`), `?batch=winter-rohini` works, `share.html` message carries `…/ip/?batch=winter-rohini`.
+3. **Wait at least 10 minutes** after publishing (Pages lets phones cache the JS ~10 min; old v1 JS on the new Sheet layout would show "details being updated"). Then migrate the Sheet in Chrome, **personal profile (Browser 1, `058849d3…`)**, confirm the signed-in account first: replace Sheet1 with the header row (`BATCH_COLUMNS` order in `js/settings.js`) + the `winter-rohini` row (current values, `show_on_main=TRUE`, `last_day=2027-01-03`, `created_at` empty) **pasted in one go** (so Google's 5-minute copy never catches a header-only Sheet); whole range Plain text; dropdown Winter/Christmas/Spring/Summer on `season_look`. Verify the published CSV (via curl) shows the new layout and the live page still shows `winter-rohini`.
+4. Karan pastes the new `apps-script/Code.gs` and redeploys **Manage deployments → edit → New version** (same URL; steps in `docs/apps-script-setup.md` → "Updating to version 1.1"). Claude verifies with a deliberately wrong passcode → "Wrong passcode." (Until this step the new wizard says "The save script needs updating to version 1.1…", which is expected.)
+5. Karan's live test on `update.html`: passcode → list shows `winter-rohini`; edit message time → save → revert; optionally add a throwaway batch, open its message + link, End it, check the ended page.
+6. Then: update `docs/sheet-setup.md` for the row layout + README "Adding a batch"; finish the branch (superpowers:finishing-a-development-branch); delete the git-ignored workspace `.superpowers/sdd/2026-12-06-v1.1-batch-links/`.
+
+**Decisions made this session (Karan):** 10 wrong passcodes → **5-minute** lockout; Add batch asks **"Start from which batch?"** (any batch or Blank, no default) then **"Which look?"** (no default, never copied; season title IS copied); **last day suggested from the dates text** (Karan checks it); ended page says "Call" before numbers; every batch's history stays as a row in the Sheet (History-tab option offered, not chosen); final review run **before** publishing.
+
+**Final review (Opus 5.5) result:** no Critical; nothing leaks one batch onto another's page; no XSS; passcode not leaked; rollout window safe; all 5 Review Focus items hold. Fixed (d8b8c47): new/reopened batch's WhatsApp message works before Google's copy catches up; a new batch can't have a past last day; **postponing dates in Edit re-suggests the last day** (Karan's question — otherwise a postponed batch's page ended early); any A1 other than `batch` = old layout; reopen hint about main link; no double taps; Sheet-rewrite note in `docs/sheet-setup.md`.
+- **Deferred minors:** (a) wizard shows two cards for duplicate running names — hand-edited Sheet only; (b) `suggestLastDay` can misread dates text that contains a time ("3rd Jan 10 AM onwards" → 10 Jan).
+- **Raised once, Karan's call:** a 5-minute lockout allows ~2,900 guesses a day; a long passcode (e.g. four random words) is the real protection. Do not raise again.
+- All implementer rulings (16) are in the ledger `.superpowers/sdd/2026-12-06-v1.1-batch-links/progress.md` (git-ignored) and were listed to Karan on 2026-12-07.
 
 ## Live system (v1)
 
