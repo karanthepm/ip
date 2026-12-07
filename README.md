@@ -1,6 +1,6 @@
 # IP Program page
 
-A small website for Art of Living Intuition Program batches. Each batch gets its own page with dates, venue, timings, registration buttons and the teachers' phone numbers. The batch details live in a Google Sheet, and they're changed from an update page, not by editing code.
+A small website for Art of Living Intuition Process batches. Each batch gets its own page with dates, venue, timings, registration buttons and the teachers' phone numbers. The batch details live in a Google Sheet, and they're changed from an update page, not by editing code.
 
 ## Links
 

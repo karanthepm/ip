@@ -38,8 +38,8 @@ test('button counts are 2, 3, 3 with exact labels', () => {
   assert.equal(model.cards[0].buttons[0].isContact, false);
 });
 
-test('heading is "{season_title} Intuition Program for Kids and Teens"', () => {
-  assert.equal(buildPageModel(configWith()).heading, 'Winter Vacations Special Intuition Program for Kids and Teens');
+test('heading is "{season_title} Intuition Process for Kids and Teens"', () => {
+  assert.equal(buildPageModel(configWith()).heading, 'Winter Vacations Special Intuition Process for Kids and Teens');
 });
 
 test('model carries season, venue, dates, teachers and phones', () => {
@@ -112,7 +112,7 @@ test('no ?batch shows the featured batch', () => {
   const model = resolvePageModel(v11(), params(), TODAY);
   assert.equal(model.kind, 'batch');
   assert.equal(model.batchName, 'winter-rohini');
-  assert.equal(model.heading, 'Winter Vacations Special Intuition Program for Kids and Teens');
+  assert.equal(model.heading, 'Winter Vacations Special Intuition Process for Kids and Teens');
 });
 
 test('?batch=winter-rohini-2 shows that batch with its own season', () => {

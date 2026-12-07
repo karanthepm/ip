@@ -63,7 +63,7 @@ export function buildPageModel(config) {
   return {
     fallback: false,
     season: config.season,
-    heading: `${config.season_title} Intuition Program for Kids and Teens`,
+    heading: `${config.season_title} Intuition Process for Kids and Teens`,
     venue: config.venue,
     dates: config.dates,
     teachers: config.teachers,
