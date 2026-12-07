@@ -1,6 +1,6 @@
 # More programs + cover page — Design
 
-Date: 2026-12-08 · Status: DRAFT, builder check done (Opus 5.5, 5 questions answered); Karan's review 2026-12-08 applied (calls 4–8); waiting for final approval · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
+Date: 2026-12-08 · Status: **APPROVED by Karan 2026-12-08** (Opus 5.5 builder check done, 5 questions answered; Karan's review of my calls applied). Cover address confirmed: karanthepm.github.io/aolprograms · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
 
 ## Why
 
