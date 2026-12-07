@@ -1,6 +1,6 @@
 # IP Program page
 
-A small website for Art of Living Intuition Program batches. Each batch gets its own page with dates, venue, timings, registration buttons and the teachers' phone numbers. The batch details live in a Google Sheet, and they're changed from a passcode-protected update page, not by editing code.
+A small website for Art of Living Intuition Program batches. Each batch gets its own page with dates, venue, timings, registration buttons and the teachers' phone numbers. The batch details live in a Google Sheet, and they're changed from an update page, not by editing code.
 
 ## Links
 
@@ -9,7 +9,7 @@ A small website for Art of Living Intuition Program batches. Each batch gets its
 | `karanthepm.github.io/ip/?batch=<name>` | Parents: one batch's page (e.g. `?batch=winter-rohini`). |
 | `karanthepm.github.io/ip` | The main link: shows the one batch marked "Show on main link". |
 | `karanthepm.github.io/ip/share.html?batch=<name>` | The batch's WhatsApp message, with Copy and Send on WhatsApp buttons. |
-| `karanthepm.github.io/ip/update.html` | The update page (passcode). |
+| `karanthepm.github.io/ip/update.html` | The update page. |
 
 Each page shows **one** batch only; parents never see a list of other batches.
 
@@ -35,7 +35,7 @@ The page shows new details within about 5 minutes.
 ## Setup and maintenance
 
 - Google Sheet: `docs/sheet-setup.md`
-- Save script and passcode: `docs/apps-script-setup.md` (the passcode lives in Apps Script → Project Settings → Script properties → `PASSCODE`)
+- Save script: `docs/apps-script-setup.md`
 - Sheet and script addresses: `js/settings.js`
 - Colours and layout: `css/style.css`
 - Tests: `npm test`
