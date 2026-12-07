@@ -1,10 +1,14 @@
 # IP Program Automater — Handoff
 
-## §0 Resume here — session end 2026-12-07 23:37 IST
+## §0 Resume here — session end 2026-12-08 02:28 IST
 
-**Where we are:** **Version 1.1 is LIVE** (one link per batch). Rollout (plan Task 6) finished 2026-12-07; nothing pending on it.
+**Where we are:** Version 1.1 (Intuition) is LIVE and untouched since the rollout. A new brainstorm is in progress: **more program sites + a cover page** — `/hp` Happiness, `/ssp` Sahaj Samadhi, `/yesplus` YES!+, `/aolprograms` cover, and renaming "Intuition Program" → **"Intuition Process"**. **Nothing built.** Everything decided so far, my proposals and the open questions are in **`docs/brainstorm-2026-12-08-more-programs.md`** — start there.
 
-**Next session — explore "others get the same setup"** (Karan's idea, 2026-12-07): other people getting their own copy of this system, ideally with a setup script. Brainstorm started, nothing decided. Open question to Karan: *who are the "others", and how comfortable are they with GitHub / Google Sheets?* Raised so far: a copy needs its own GitHub repo + Pages, Sheet (published CSV), Apps Script (deploy + passcode; Google consent pop-ups must be clicked by the person), and edits to `js/settings.js` + fixed phone numbers in `index.html` (+ maybe logo) — so setup can be guided, not fully hands-off. Alternative raised: others use **Karan's** site with their own batches + passcode (easy for them, Karan runs it for everyone). Karan approves every step, subagent and model.
+**First thing next session:** ask Karan for his OK on the list page, the two-slot batch page and the cover (mockups in `.superpowers/brainstorm/76522-1796676016/content/`; restart the viewer to show them), then lay out the build approaches in their own message. Karan approves every step, subagent and model; web searches/fetches need his yes + model choice.
+
+**Loose ends:** `assets/aol-logo.png` (Karan's logo, copied in on his say-so) committed with this handoff; `.impeccable/config.json` (design-checker setting: padding check off for brainstorm mockups only) is untracked — leave out of git unless Karan wants it. Nothing pushed after 6d4c355.
+
+**Parked:** "others get the same setup" / ~500 teachers — explained (database + per-teacher sign-in + pilot + custom domain); notes at the end of the brainstorm file. Karan said: only for himself first.
 
 **Rollout record (2026-12-07):**
 - Merged `v1.1-build` → `main` (fast-forward) and pushed 17:02 IST; Pages built 17:03; live JS matched local; live CSV A1 was `Key` beforehand.
