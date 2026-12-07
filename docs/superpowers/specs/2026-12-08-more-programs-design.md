@@ -1,6 +1,6 @@
 # More programs + cover page — Design
 
-Date: 2026-12-08 · Status: DRAFT, builder check done (Opus 5.5, 5 questions: 3 answered by Karan, 2 settled as my calls), waiting for Karan's approval · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
+Date: 2026-12-08 · Status: DRAFT, builder check done (Opus 5.5, 5 questions answered); Karan's review 2026-12-08 applied (calls 4–8); waiting for final approval · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
 
 ## Why
 
@@ -77,6 +77,11 @@ GitHub only serves `karanthepm.github.io/<name>` from a repo called `<name>`, or
 - **A batch always runs on back-to-back days** (no skipped days). The update page stores a **first day** and a **last day** (real dates); the site builds the dates text ("24th to 27th December 2026") and the days text ("Thursday to Sunday") from them, and sorts by first day.
 - **An adult batch stays on its program's list and on the cover until 11:59 PM India time on its last day**, including while it is running, with its Register buttons. From midnight it is gone. ("Upcoming" = last day is today or later, today in India time.)
 - The cover's "next program" = the upcoming batch with the earliest first day.
+- **The batch's own page ends at the same moment** (Karan 2026-12-08): from midnight after the last day, `?batch=<name>` shows "This program has ended" with phone numbers — no 15-day grace for Happiness, Sahaj or YES!+ / HPY. **Intuition keeps its v1.1 rule** (auto-end 15 days after the last day). Ended batches stay in the Sheet (never deleted); the manual End action stays.
+
+### The bare address `karanthepm.github.io/` (Karan 2026-12-08)
+- **No redirect to the cover.** People reach the cover only by typing its full address.
+- The bare address is reserved for **Karan's own portfolio / About me**, a separate future project (Karan will share an About-me document). **Out of scope here:** this build must not put anything at the repo root that the portfolio would have to undo; a minimal placeholder at most, if GitHub needs one.
 
 ### YES!+ / HPY name
 - Shown as **"YES!+ / HPY"** with "Happiness Program for Youth" spelled out on the cover tile, list page, batch pages and WhatsApp message. On the Campus energy look the tilted sticker keeps "YES!+"; the full name sits under it as plain text.
@@ -158,9 +163,7 @@ YES!+ / HPY: **uses the Happiness message for now**, with the heading naming "YE
 - **Apps Script** gains a `tab` (or `program`) field in its requests. **A request without it must behave exactly as today** (first tab, Intuition), so the live `/ip` wizard keeps working before and after the redeploy. Today it uses `getSheets()[0]`: the new tabs must go **after** Sheet1, and the code must pick tabs by name.
 - **Cover data:** reads the Intuition CSV (existing) and the Programs CSV; a fetch that fails shows "New dates coming soon" + phones on that tile, never a broken page.
 - **Rename** "Intuition Program" → "Intuition Process" in the `ip` repo (page text, message, wizard, README, docs). Not the repo name or links.
-- **Batch page after its last day:** follows v1.1 — the `?batch=` page keeps showing details (no Register buttons after the last day) until auto-end 15 days after the last day, then "This program has ended" with phones. Only the list and the cover drop it at midnight. Links already shared in WhatsApp keep working.
-- **Maps link:** an optional "Maps link" field per batch where Karan pastes his own short link (e.g. his tiny.cc link); empty → a Google Maps search built from the venue address. Used by "Open in Maps" and the WhatsApp message.
-- **`karanthepm.github.io/` (bare address):** redirects to `/aolprograms`.
+- **Maps link:** an optional "Maps link" field per batch where Karan pastes his own short link (e.g. his tiny.cc link); empty → a Google Maps search built from the venue address. Used by "Open in Maps" and the WhatsApp message. (Approved by Karan 2026-12-08.)
 - **Main link of an adult program with nothing upcoming:** "New dates coming soon" + phones (and, for YES!+ / HPY, the interest box as the main action).
 
 ## Steps only Karan does
