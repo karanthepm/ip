@@ -1,6 +1,6 @@
 # Brainstorm notes — more programs + cover page (2026-12-07/08)
 
-Status: **brainstorm in progress, nothing built.** Not a design doc yet. Next step: Karan's OK on the open pages below → lay out build approaches (own message) → design doc → plan.
+Status (updated 2026-12-08 session 2): **pages approved, approach C chosen, design doc written** → `docs/superpowers/specs/2026-12-08-more-programs-design.md` (that file now supersedes these notes). Session-2 decisions: list + two-slot pages kept as drawn (takeaway lines stay); cover approved with a "See timings & register" button on the Intuition tile; YES!+ renamed **"YES!+ / HPY"** (Happiness Program for Youth, link stays `/yesplus`); YES!+ / HPY gets a "Register your interest" Google Form (created + published by Claude 2026-12-08), shown below announced programs too.
 
 ## Decided by Karan
 
