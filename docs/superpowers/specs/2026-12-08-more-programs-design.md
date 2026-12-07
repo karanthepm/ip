@@ -1,6 +1,6 @@
 # More programs + cover page — Design
 
-Date: 2026-12-08 · Status: DRAFT, waiting for the builder check and Karan's approval · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
+Date: 2026-12-08 · Status: DRAFT, builder check done (Opus 5.5, 5 questions: 3 answered by Karan, 2 settled as my calls), waiting for Karan's approval · Builds on `docs/design-v1.1.md` (Intuition v1.1, live at https://karanthepm.github.io/ip)
 
 ## Why
 
@@ -30,7 +30,7 @@ For each of `/hp`, `/ssp`, `/yesplus`:
 - Changing how `/ip` looks or behaves, apart from the rename.
 - Reading dates or links from Art of Living pages; Karan types them.
 - Storing anyone's personal details on the site. The YES!+ / HPY interest list lives in a Google Form (see below), never in the program Sheet.
-- Statistics, percentages or medical claims on pages.
+- Statistics, percentages or medical claims on **pages**. (The WhatsApp messages are Karan's own texts and stay word for word, including "Boosts immunity" in the Sahaj message — Karan 2026-12-08.)
 
 ## Anti-goals (a failure even if it "works")
 
@@ -38,7 +38,7 @@ For each of `/hp`, `/ssp`, `/yesplus`:
 - An Intuition parent sees other Intuition batches. v1.1's rule stands: the cover shows **only the featured** Intuition batch.
 - A page or tile with no way to reach the teacher: every empty, ended or unknown state shows phone numbers.
 - Personal data in anything published: the program Sheet tabs are published as CSV and are readable by anyone with the link.
-- Unsourced claims copied from official pages ("No.1", percentages, immunity, testimonials).
+- Unsourced claims copied from official pages onto the site pages ("No.1", percentages, immunity, testimonials).
 
 ## Approaches considered (decided by Karan: C)
 
@@ -72,6 +72,11 @@ GitHub only serves `karanthepm.github.io/<name>` from a repo called `<name>`, or
 - **Adult tiles:** the **next** program only: dates, venue, one row per slot with a Register button, and an "All … programs" link to that program's list.
 - **No upcoming dates:** "New dates coming soon" plus phones — never an empty or broken tile.
 - Phones at the foot.
+
+### Dates and when a batch drops off (Karan 2026-12-08, from the builder check)
+- **A batch always runs on back-to-back days** (no skipped days). The update page stores a **first day** and a **last day** (real dates); the site builds the dates text ("24th to 27th December 2026") and the days text ("Thursday to Sunday") from them, and sorts by first day.
+- **An adult batch stays on its program's list and on the cover until 11:59 PM India time on its last day**, including while it is running, with its Register buttons. From midnight it is gone. ("Upcoming" = last day is today or later, today in India time.)
+- The cover's "next program" = the upcoming batch with the earliest first day.
 
 ### YES!+ / HPY name
 - Shown as **"YES!+ / HPY"** with "Happiness Program for Youth" spelled out on the cover tile, list page, batch pages and WhatsApp message. On the Campus energy look the tilted sticker keeps "YES!+"; the full name sits under it as plain text.
@@ -144,7 +149,7 @@ YES!+ / HPY: **uses the Happiness message for now**, with the heading naming "YE
 
 ## My calls (Karan can override)
 
-- **No fixed program length in the system:** days come from the dates; slot times are typed as start–end. (Karan's formats: Happiness 3 or 4 days of 3 hours; Sahaj 3 days of about 2–2.5 hours; YES!+ 4–6 days.)
+- **No fixed program length in the system:** days come from the first and last day; slot times are typed as start–end. (Karan's formats: Happiness 3 or 4 days of 3 hours; Sahaj 3 days of about 2–2.5 hours; YES!+ 4–6 days.)
 - **"Who it's for" line** is editable per program; defaults: "Offline · for adults, 18+" (Happiness, Sahaj), "College students and youth, 18–30" (YES!+ / HPY).
 - **"What you'll do" line:** Happiness = Sudarshan Kriya breathing, meditation, gentle yoga; YES!+ / HPY = breathwork, meditation, discussions, group activities. Takeaways paraphrased from the official pages and Karan's lists; no copied text, no statistics.
 - **Photo credits** shown small in the footer (licence doesn't require it). **Self-host** compressed copies of the three photos and the fonts rather than loading them from Unsplash or Google Fonts.
@@ -153,6 +158,9 @@ YES!+ / HPY: **uses the Happiness message for now**, with the heading naming "YE
 - **Apps Script** gains a `tab` (or `program`) field in its requests. **A request without it must behave exactly as today** (first tab, Intuition), so the live `/ip` wizard keeps working before and after the redeploy. Today it uses `getSheets()[0]`: the new tabs must go **after** Sheet1, and the code must pick tabs by name.
 - **Cover data:** reads the Intuition CSV (existing) and the Programs CSV; a fetch that fails shows "New dates coming soon" + phones on that tile, never a broken page.
 - **Rename** "Intuition Program" → "Intuition Process" in the `ip` repo (page text, message, wizard, README, docs). Not the repo name or links.
+- **Batch page after its last day:** follows v1.1 — the `?batch=` page keeps showing details (no Register buttons after the last day) until auto-end 15 days after the last day, then "This program has ended" with phones. Only the list and the cover drop it at midnight. Links already shared in WhatsApp keep working.
+- **Maps link:** an optional "Maps link" field per batch where Karan pastes his own short link (e.g. his tiny.cc link); empty → a Google Maps search built from the venue address. Used by "Open in Maps" and the WhatsApp message.
+- **`karanthepm.github.io/` (bare address):** redirects to `/aolprograms`.
 - **Main link of an adult program with nothing upcoming:** "New dates coming soon" + phones (and, for YES!+ / HPY, the interest box as the main action).
 
 ## Steps only Karan does
